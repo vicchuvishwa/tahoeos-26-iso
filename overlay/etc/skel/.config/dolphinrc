@@ -1,0 +1,12 @@
+[General]
+BrowseThroughArchives=false
+ShowFullPath=false
+Version=202
+ViewPropsTimestamp=2026,12,26,0,0,0
+
+[IconsMode]
+PreviewSize=64
+
+[MainWindow]
+MenuBar=Disabled
+ToolBarsMovable=Disabled

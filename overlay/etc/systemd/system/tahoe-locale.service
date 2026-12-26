@@ -1,0 +1,14 @@
+[Unit]
+Description=Generate TahoeOS UTF-8 locale before graphical login
+ConditionPathExists=!/run/tahoe-locale.done
+Before=sddm.service display-manager.service
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if ! locale -a 2>/dev/null | grep -qi "^en_US\\.utf"; then locale-gen; fi; touch /run/tahoe-locale.done'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

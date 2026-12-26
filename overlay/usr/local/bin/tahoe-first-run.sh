@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-STAMP="${HOME}/.config/.tahoe-26-initialized"
+STAMP="${HOME}/.config/.tahoe-26-v2-initialized"
 if [[ -f "${STAMP}" ]]; then
   exit 0
 fi
 
-# Wait briefly for plasmashell D-Bus service on first login
 QDBUS="$(command -v qdbus6 || command -v qdbus || true)"
 if [[ -z "${QDBUS}" ]]; then
   exit 0
@@ -19,45 +18,94 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-# Apply MacTahoe-Dark Look and Feel if available
-if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
-  plasma-apply-lookandfeel -a com.github.vinceliuice.MacTahoe-Dark || true
+# Detect pure software rendering (e.g., VirtualBox without 3D Acceleration)
+# and tune Liquid Glass blur/refraction automatically so the desktop stays fluid instead of lagging.
+IS_SW_RENDER=0
+if command -v glxinfo >/dev/null 2>&1; then
+  GL_INFO="$(glxinfo -B 2>/dev/null || true)"
+  if echo "${GL_INFO}" | grep -qiE "llvmpipe|softpipe|Accelerated:[[:space:]]*no"; then
+    IS_SW_RENDER=1
+  fi
 fi
 
-# Re-assert KWin Tahoe settings (left traffic-light buttons, blur, magic lamp)
+# Re-assert crisp TahoeOS 26 v2 theme settings (MacTahoeDark Kvantum + Inter font + cursors)
 if command -v kwriteconfig6 >/dev/null 2>&1; then
+  kwriteconfig6 --file kdeglobals --group General --key ColorScheme "MacTahoeDark"
+  kwriteconfig6 --file kdeglobals --group General --key font "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  kwriteconfig6 --file kdeglobals --group General --key fixed "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  kwriteconfig6 --file kdeglobals --group General --key menuFont "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  kwriteconfig6 --file kdeglobals --group General --key toolBarFont "Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  kwriteconfig6 --file kdeglobals --group WM --key activeFont "Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1"
+  kwriteconfig6 --file kdeglobals --group Icons --key Theme "MacTahoe-dark"
+  kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "com.github.vinceliuice.MacTahoe-Dark"
+  kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "kvantum-dark"
+  kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor "0.5"
+  kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "MacTahoe-cursors"
+  kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize "24"
+  kwriteconfig6 --file krunnerrc --group General --key FreeFloating true
+  kwriteconfig6 --file plasmarc --group Theme --key name "MacTahoe-Dark"
+
+  # KWin window controls + Liquid Glass plugins
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "XIA"
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight ""
+  kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "None"
+  kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto "false"
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.aurorae"
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__MacTahoe-Dark"
-  kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
-  kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled true
+  kwriteconfig6 --file kwinrc --group Compositing --key LatencyPolicy "Low"
+  kwriteconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled true
+  kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false
+  kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled false
+  kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
   kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled true
-  kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 13
-  kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 3
-  kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "kvantum-dark"
-  kwriteconfig6 --file kdeglobals --group Icons --key Theme "MacTahoe-dark"
-  kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "MacTahoe-cursors"
-  kwriteconfig6 --file krunnerrc --group General --key FreeFloating true
+  kwriteconfig6 --file kwinrc --group Plugins --key scaleEnabled true
+  kwriteconfig6 --file kwinrc --group Plugins --key slideEnabled true
+  kwriteconfig6 --file kwinrc --group Plugins --key translucencyEnabled true
+
+  if [[ "${IS_SW_RENDER}" -eq 1 ]]; then
+    # Smooth frosted glass profile when running on software OpenGL
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurStrength 5
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key NoiseStrength 0
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionStrength 0
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurCacheRateLimit 33
+  else
+    # Full macOS Tahoe 26 Liquid Glass lens refraction profile
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurStrength 11
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key NoiseStrength 1
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionStrength 16
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionEdgeSize 16
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionCornerRadius 20
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionRGBFringing 1
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key CornerRadius 20
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key Brightness 104
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key Contrast 104
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key Saturation 142
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key ForceContrastParams true
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurCacheRateLimit 16
+  fi
 fi
 
-# Configure top global menu bar, floating centered bottom dock, and MacTahoe-Dark wallpaper
+# Refresh font cache cleanly on first run
+fc-cache -f >/dev/null 2>&1 || true
+
+# Build crisp macOS Tahoe 26 top menu bar + centered floating bottom dock
 PLASMA_JS=$(cat <<'JS'
 var allPanels = panels();
 for (var i = 0; i < allPanels.length; i++) {
     allPanels[i].remove();
 }
 
-// Top macOS-style menu bar
+// Top macOS Tahoe 26 menu bar (26px, translucent frosted glass)
 var topBar = new Panel("org.kde.panel");
 topBar.location = "top";
-topBar.height = 28;
+topBar.height = 26;
 topBar.floating = false;
 topBar.lengthMode = "fill";
 
 var launcher = topBar.addWidget("org.kde.plasma.kickoff");
 launcher.currentConfigGroup = ["General"];
-launcher.writeConfig("icon", "start-here-kde-symbolic");
+launcher.writeConfig("icon", "start-here");
+launcher.writeConfig("favoritesPortedToKAstats", true);
 
 topBar.addWidget("org.kde.plasma.appmenu");
 topBar.addWidget("org.kde.plasma.panelspacer");
@@ -68,12 +116,13 @@ var clock = topBar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", true);
 clock.writeConfig("dateFormat", "custom");
-clock.writeConfig("customDateFormat", "ddd d MMM");
+clock.writeConfig("customDateFormat", "ddd MMM d");
+clock.writeConfig("use24hFormat", 0);
 
-// Bottom floating Liquid Glass dock
+// Bottom centered floating Liquid Glass dock
 var dock = new Panel("org.kde.panel");
 dock.location = "bottom";
-dock.height = 60;
+dock.height = 56;
 dock.floating = true;
 dock.alignment = "center";
 dock.lengthMode = "fit";
@@ -91,6 +140,7 @@ tasks.writeConfig("launchers", [
 ]);
 tasks.writeConfig("showOnlyCurrentDesktop", false);
 tasks.writeConfig("indicateAudioStreams", true);
+tasks.writeConfig("groupingStrategy", 1);
 
 // Apply MacTahoe-Dark 4K wallpaper on every desktop
 var allDesktops = desktops();
@@ -107,7 +157,12 @@ JS
 "${QDBUS}" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "${PLASMA_JS}" || true
 "${QDBUS}" org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
-# Apply wallpaper directly as well if plasma-apply-wallpaperimage exists
+# Explicitly load Better Blur DX and Rounded Corners if not already active
+"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect blur >/dev/null 2>&1 || true
+"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect contrast >/dev/null 2>&1 || true
+"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect better_blur_dx >/dev/null 2>&1 || true
+"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin4_effect_shapecorners >/dev/null 2>&1 || true
+
 if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
   plasma-apply-wallpaperimage /usr/share/wallpapers/MacTahoe-Dark/contents/images/3840x2160.jpeg || true
 fi

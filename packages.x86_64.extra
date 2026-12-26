@@ -1,23 +1,28 @@
-# Verified official Arch Linux packages for TahoeOS 26 (KDE Plasma 6 / Wayland)
+# Verified official Arch Linux packages for TahoeOS 26 v2 (KDE Plasma 6 / Wayland)
 plasma-desktop
 plasma-workspace
+plasma-integration
 plasma-nm
 plasma-pa
 plasma-systemmonitor
 plasma-browser-integration
 kdeplasma-addons
+kde-gtk-config
 kwin
 kscreen
 kdecoration
+kio-extras
 powerdevil
 layer-shell-qt
 sddm
 sddm-kcm
 xdg-desktop-portal-kde
+xdg-desktop-portal-gtk
 kvantum
 kvantum-qt5
 qt6-svg
 qt6-multimedia
+qt6-wayland
 qt5-svg
 konsole
 dolphin
@@ -42,7 +47,12 @@ flatpak
 git
 sassc
 gnome-themes-extra
+fontconfig
+freetype2
 inter-font
+ttf-jetbrains-mono
+ttf-liberation
+otf-font-awesome
 noto-fonts
 noto-fonts-emoji
 ttf-dejavu
@@ -55,4 +65,6 @@ sudo
 archinstall
 virtualbox-guest-utils
 mesa
+mesa-utils
+vulkan-swrast
 xorg-server
