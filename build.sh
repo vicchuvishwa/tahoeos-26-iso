@@ -23,7 +23,7 @@ pacman -Sy --needed --noconfirm \
   archiso git sassc imagemagick curl rsync bc gtk-update-icon-cache openssl sudo \
   glib2-devel libxml2 \
   cmake ninja extra-cmake-modules gcc make pkgconf \
-  kwin kdecoration libepoxy libx11 libxcb \
+  kwin kdecoration libepoxy libx11 libxcb vulkan-headers \
   kconfig kconfigwidgets kcoreaddons ki18n kcmutils kwidgetsaddons kwindowsystem kcolorscheme \
   qt6-base qt6-declarative qt6-tools
 
