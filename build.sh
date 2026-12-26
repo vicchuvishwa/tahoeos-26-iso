@@ -17,7 +17,7 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 echo "==> Installing required build tools on builder host..."
-pacman -Sy --needed --noconfirm archiso git sassc imagemagick curl rsync bc gtk-update-icon-cache openssl
+pacman -Sy --needed --noconfirm archiso git sassc imagemagick curl rsync bc gtk-update-icon-cache openssl sudo
 
 echo "==> Preparing clean Archiso profile from releng..."
 rm -rf "${PROFILE_DIR}" "${WORK_DIR}"
@@ -138,7 +138,7 @@ if [[ -d /usr/share/icons/MacTahoe-dark-cursors ]]; then
 fi
 
 echo "==> Installing MacTahoe GTK theme (dark + light, blur variant) into airootfs..."
-"${SRC_CACHE}/MacTahoe-gtk-theme/install.sh" -d "${AIROOTFS}/usr/share/themes" -b
+USER=root SUDO_USER=root HOME=/root "${SRC_CACHE}/MacTahoe-gtk-theme/install.sh" -d "${AIROOTFS}/usr/share/themes" -b
 
 # Free source cache before mkarchiso to preserve runner disk space
 rm -rf "${SRC_CACHE}"
