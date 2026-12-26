@@ -55,6 +55,8 @@ EOF
 
 echo "==> Merging verified TahoeOS 26 packages into packages.x86_64..."
 cat "${ROOT_DIR}/packages.x86_64.extra" >> "${PROFILE_DIR}/packages.x86_64"
+# Replace releng's headless virtualbox-guest-utils-nox with full GUI virtualbox-guest-utils
+sed -i '/^virtualbox-guest-utils-nox$/d' "${PROFILE_DIR}/packages.x86_64"
 # Remove comments/blanks and deduplicate while keeping readable ordering
 awk 'NF && $1 !~ /^#/ && !seen[$0]++' "${PROFILE_DIR}/packages.x86_64" > "${PROFILE_DIR}/packages.x86_64.tmp"
 mv "${PROFILE_DIR}/packages.x86_64.tmp" "${PROFILE_DIR}/packages.x86_64"
