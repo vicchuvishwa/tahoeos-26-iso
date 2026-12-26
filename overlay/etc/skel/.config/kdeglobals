@@ -1,0 +1,16 @@
+[General]
+ColorScheme=MacTahoeDark
+Name=MacTahoeDark
+font=Inter,10,-1,5,400,0,0,0,0,0
+fixed=DejaVu Sans Mono,10,-1,5,400,0,0,0,0,0
+menuFont=Inter,10,-1,5,400,0,0,0,0,0
+smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0
+toolBarFont=Inter,9,-1,5,400,0,0,0,0,0
+
+[Icons]
+Theme=MacTahoe-dark
+
+[KDE]
+LookAndFeelPackage=com.github.vinceliuice.MacTahoe-Dark
+SingleClick=false
+widgetStyle=kvantum-dark

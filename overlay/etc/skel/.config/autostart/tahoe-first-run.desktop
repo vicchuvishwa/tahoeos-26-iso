@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TahoeOS 26 First-Run Setup
+Comment=Applies the macOS Tahoe 26 Plasma panel, dock, wallpaper, and Liquid Glass theme
+Exec=/usr/local/bin/tahoe-first-run.sh
+OnlyShowIn=KDE;
+X-KDE-Autostart-Phase=2
+NoDisplay=true

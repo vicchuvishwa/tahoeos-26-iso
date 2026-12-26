@@ -1,0 +1,46 @@
+name: Build TahoeOS 26 ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "build.sh"
+      - "packages.x86_64.extra"
+      - "overlay/**"
+      - ".github/workflows/build-iso.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+
+    steps:
+      - name: Free disk space check & install git
+        run: |
+          df -h
+          pacman -Sy --needed --noconfirm git
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build TahoeOS 26 ISO
+        run: |
+          chmod +x build.sh overlay/usr/local/bin/tahoe-first-run.sh
+          WORK_DIR=/tmp/tahoe-archiso-work OUT_DIR="$GITHUB_WORKSPACE/out" ./build.sh
+          ls -lh "$GITHUB_WORKSPACE/out"
+
+      - name: Upload bootable ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tahoeos-26-iso
+          path: |
+            out/*.iso
+            out/SHA256SUMS
+          retention-days: 14
