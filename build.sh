@@ -74,7 +74,7 @@ EOF
 echo "==> Merging verified TahoeOS 26 v2 packages and trimming unused releng bloat..."
 cat "${ROOT_DIR}/packages.x86_64.extra" >> "${PROFILE_DIR}/packages.x86_64"
 # Remove conflicting headless VBox package and unused server/accessibility bloat for faster VirtualBox boot
-sed -i -E '/^(virtualbox-guest-utils-nox|clonezilla|cloud-init|brltty|espeakup|irssi|lynx|lftp|mc|nmap|tcpdump|testdisk|partclone|partimage|fsarchiver|darkhttpd|rxvt-unicode-terminfo|kitty-terminfo|ghostty-terminfo|foot-terminfo|kmscon-terminfo|livecd-sounds)$/d' "${PROFILE_DIR}/packages.x86_64"
+sed -i -E '/^(virtualbox-guest-utils-nox|grml-zsh-config|clonezilla|cloud-init|brltty|espeakup|irssi|lynx|lftp|mc|nmap|tcpdump|testdisk|partclone|partimage|fsarchiver|darkhttpd|rxvt-unicode-terminfo|kitty-terminfo|ghostty-terminfo|foot-terminfo|kmscon-terminfo|livecd-sounds)$/d' "${PROFILE_DIR}/packages.x86_64"
 awk 'NF && $1 !~ /^#/ && !seen[$0]++' "${PROFILE_DIR}/packages.x86_64" > "${PROFILE_DIR}/packages.x86_64.tmp"
 mv "${PROFILE_DIR}/packages.x86_64.tmp" "${PROFILE_DIR}/packages.x86_64"
 
