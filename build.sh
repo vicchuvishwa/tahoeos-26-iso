@@ -60,6 +60,14 @@ file_permissions+=(
   ["/etc/shadow"]="0:0:400"
   ["/etc/gshadow"]="0:0:400"
   ["/usr/local/bin/tahoe-first-run.sh"]="0:0:755"
+  ["/usr/local/bin/tahoe-appearance-mode"]="0:0:755"
+  ["/usr/local/bin/tahoe-control-center"]="0:0:755"
+  ["/usr/local/bin/tahoe-spotlight"]="0:0:755"
+  ["/usr/local/bin/tahoe-widgets"]="0:0:755"
+  ["/usr/local/bin/tahoe-journal"]="0:0:755"
+  ["/usr/local/bin/tahoe-shortcuts"]="0:0:755"
+  ["/usr/local/bin/tahoe-about"]="0:0:755"
+  ["/usr/local/bin/tahoe-folder-style"]="0:0:755"
 )
 EOF
 
@@ -131,21 +139,29 @@ cp -f "${KDE_SRC}/Kvantum/MacTahoe/MacTahoeDark.svg"      "${AIROOTFS}/usr/share
 cp -f "${KDE_SRC}/Kvantum/MacTahoe/MacTahoe.kvconfig"     "${AIROOTFS}/usr/share/Kvantum/MacTahoeLight/MacTahoeLight.kvconfig"
 cp -f "${KDE_SRC}/Kvantum/MacTahoe/MacTahoe.svg"          "${AIROOTFS}/usr/share/Kvantum/MacTahoeLight/MacTahoeLight.svg"
 
-# Enable genuine frosted window/menu translucency in MacTahoeDark & MacTahoe Light (upstream ships reduce_window_opacity=0!)
+# Enable genuine frosted window/menu translucency and fix upstream MacTahoe.kvconfig bugs!
 for kv in \
   "${AIROOTFS}/usr/share/Kvantum/MacTahoe/MacTahoeDark.kvconfig" \
   "${AIROOTFS}/usr/share/Kvantum/MacTahoeDark/MacTahoeDark.kvconfig" \
   "${AIROOTFS}/usr/share/Kvantum/MacTahoe/MacTahoe.kvconfig" \
   "${AIROOTFS}/usr/share/Kvantum/MacTahoeLight/MacTahoeLight.kvconfig"; do
   sed -i \
-    -e 's/^reduce_window_opacity=.*/reduce_window_opacity=14/' \
-    -e 's/^reduce_menu_opacity=.*/reduce_menu_opacity=26/' \
+    -e 's/^reduce_window_opacity=.*/reduce_window_opacity=18/' \
+    -e 's/^reduce_menu_opacity=.*/reduce_menu_opacity=28/' \
     -e 's/^translucent_windows=.*/translucent_windows=true/' \
     -e 's/^blurring=.*/blurring=true/' \
     -e 's/^popup_blurring=.*/popup_blurring=true/' \
     -e 's/^menu_blur_radius=.*/menu_blur_radius=12/' \
     -e 's/^tooltip_blur_radius=.*/tooltip_blur_radius=10/' \
+    -e 's/#fffff74/#ffffff74/g' \
+    -e 's/opaque=kate,kwrite,/opaque=/' \
     "${kv}"
+done
+# Light theme should NOT force dark_titlebar=true!
+for kv_light in \
+  "${AIROOTFS}/usr/share/Kvantum/MacTahoe/MacTahoe.kvconfig" \
+  "${AIROOTFS}/usr/share/Kvantum/MacTahoeLight/MacTahoeLight.kvconfig"; do
+  sed -i 's/^dark_titlebar=.*/dark_titlebar=false/' "${kv_light}"
 done
 
 cp -r "${KDE_SRC}/plasma/layout-templates/org.github.desktop.MacOS"* "${AIROOTFS}/usr/share/plasma/layout-templates/"
@@ -158,14 +174,23 @@ for variant in Light Dark; do
     cp -r "${KDE_SRC}/plasma/desktoptheme/icons" "${AIROOTFS}/usr/share/plasma/desktoptheme/MacTahoe-${variant}/"
   fi
 
-  # Enable plasma ContrastEffect for richer glass depth on top bar & dock
+  # Enable plasma ContrastEffect for luminous glass depth on top bar & dock
   P_RC="${AIROOTFS}/usr/share/plasma/desktoptheme/MacTahoe-${variant}/plasmarc"
   if [[ -f "${P_RC}" ]]; then
-    sed -i \
-      -e 's/^enabled=false$/enabled=true/' \
-      -e 's/^contrast=.*/contrast=0.18/' \
-      -e 's/^saturation=.*/saturation=1.4/' \
-      "${P_RC}"
+    if [[ "${variant}" == "Light" ]]; then
+      sed -i \
+        -e 's/^enabled=false$/enabled=true/' \
+        -e 's/^contrast=.*/contrast=0.14/' \
+        -e 's/^intensity=.*/intensity=1.22/' \
+        -e 's/^saturation=.*/saturation=1.45/' \
+        "${P_RC}"
+    else
+      sed -i \
+        -e 's/^enabled=false$/enabled=true/' \
+        -e 's/^contrast=.*/contrast=0.18/' \
+        -e 's/^saturation=.*/saturation=1.4/' \
+        "${P_RC}"
+    fi
   fi
 
   cp -r "${KDE_SRC}/plasma/look-and-feel/com.github.vinceliuice.MacTahoe-${variant}" "${AIROOTFS}/usr/share/plasma/look-and-feel/"
@@ -187,7 +212,18 @@ for variant in Light Dark; do
     mkdir -p "${a_dir}"
     cp -r "${KDE_SRC}/aurorae/MacTahoe-${variant}${scale}"/*.svg "${a_dir}/"
     cp -f "${KDE_SRC}/aurorae/${variant}rc" "${a_dir}/MacTahoe-${variant}${scale}rc"
-    sed -i 's/^Blur=false$/Blur=true/' "${a_dir}/MacTahoe-${variant}${scale}rc"
+    if grep -q '^Blur=' "${a_dir}/MacTahoe-${variant}${scale}rc"; then
+      sed -i 's/^Blur=.*/Blur=true/' "${a_dir}/MacTahoe-${variant}${scale}rc"
+    else
+      sed -i '/^\[General\]/a Blur=true' "${a_dir}/MacTahoe-${variant}${scale}rc"
+    fi
+    if [[ "${variant}" == "Light" ]]; then
+      sed -i \
+        -e 's/^UseTextShadow=.*/UseTextShadow=false/' \
+        -e 's/^ActiveTextColor=.*/ActiveTextColor=25,30,42/' \
+        -e 's/^InactiveTextColor=.*/InactiveTextColor=115,125,140/' \
+        "${a_dir}/MacTahoe-${variant}${scale}rc"
+    fi
     cp -r "${KDE_SRC}/aurorae/icons-${variant}"/*.svg "${a_dir}/"
     cp -f "${KDE_SRC}/aurorae/metadata.desktop" "${KDE_SRC}/aurorae/metadata.json" "${a_dir}/"
     sed -i "s/theme_name/MacTahoe-${variant}${scale}/g" "${a_dir}/metadata.desktop" "${a_dir}/metadata.json"
@@ -205,8 +241,8 @@ for variant in Light Dark; do
   sed -i "s/MacTahoe/MacTahoe-${variant}/g" "${s_dir}/Main.qml"
 done
 
-echo "==> Installing MacTahoe icon theme and cursors into airootfs..."
-"${SRC_CACHE}/MacTahoe-icon-theme/install.sh" -d "${AIROOTFS}/usr/share/icons"
+echo "==> Installing MacTahoe icon theme (default + Tahoe tint variants) and cursors into airootfs..."
+"${SRC_CACHE}/MacTahoe-icon-theme/install.sh" -d "${AIROOTFS}/usr/share/icons" -t default purple red orange yellow green grey
 "${SRC_CACHE}/MacTahoe-icon-theme/cursors/install.sh" || true
 if [[ -d /usr/share/icons/MacTahoe-cursors ]]; then
   cp -a /usr/share/icons/MacTahoe-cursors "${AIROOTFS}/usr/share/icons/"
@@ -219,13 +255,43 @@ echo "==> Installing MacTahoe GTK theme (dark + light, blur variant) into airoot
 sed -i 's/setterm -cursor/true # setterm -cursor/g' "${SRC_CACHE}/MacTahoe-gtk-theme/libs/lib-core.sh"
 USER=root SUDO_USER=root HOME=/root "${SRC_CACHE}/MacTahoe-gtk-theme/install.sh" -d "${AIROOTFS}/usr/share/themes" -b --silent-mode
 
-# Also populate Libadwaita / GTK-4.0 CSS directly into /etc/skel/.config/gtk-4.0/ so GTK4 apps match macOS Tahoe
-if [[ -d "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0" ]]; then
+# Populate Libadwaita / GTK-4.0 Light CSS directly into /etc/skel/.config/gtk-4.0/ so GTK4 apps match Light Liquid Glass
+if [[ -d "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0" ]]; then
   mkdir -p "${AIROOTFS}/etc/skel/.config/gtk-4.0"
-  cp -rf "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/assets" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
-  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
-  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk-dark.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -rf "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/assets" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/gtk.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/gtk-dark.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
 fi
+
+# Install Safari-style MacTahoe Firefox theme into default user profile
+echo "==> Installing Tahoe Safari-style Firefox theme into /etc/skel/.mozilla/firefox/..."
+FF_PROF="${AIROOTFS}/etc/skel/.mozilla/firefox/tahoe.default-release"
+mkdir -p "${FF_PROF}/chrome"
+if [[ -d "${SRC_CACHE}/MacTahoe-gtk-theme/other/firefox" ]]; then
+  cp -rf "${SRC_CACHE}/MacTahoe-gtk-theme/other/firefox/." "${FF_PROF}/chrome/"
+fi
+cat > "${AIROOTFS}/etc/skel/.mozilla/firefox/profiles.ini" <<'FFINI'
+[General]
+StartWithLastProfile=1
+Version=2
+
+[Profile0]
+Name=default-release
+IsRelative=1
+Path=tahoe.default-release
+Default=1
+FFINI
+cat > "${FF_PROF}/user.js" <<'FFJS'
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("layers.acceleration.force-enabled", true);
+user_pref("svg.context-properties.content.enabled", true);
+user_pref("browser.tabs.inTitlebar", 1);
+user_pref("browser.theme.content-theme", 1);
+user_pref("browser.theme.toolbar-theme", 1);
+user_pref("font.name.sans-serif.x-western", "Inter");
+user_pref("font.name.monospace.x-western", "JetBrainsMono Nerd Font");
+user_pref("browser.uidensity", 1);
+FFJS
 
 # Free source cache before mkarchiso to preserve runner disk space
 rm -rf "${SRC_CACHE}"
@@ -241,10 +307,10 @@ else
 fi
 
 if [[ -f "${AIROOTFS}/etc/passwd" ]]; then
-  grep -q '^tahoe:' "${AIROOTFS}/etc/passwd" || echo 'tahoe:x:1000:1000:TahoeOS Live User:/home/tahoe:/bin/bash' >> "${AIROOTFS}/etc/passwd"
+  grep -q '^tahoe:' "${AIROOTFS}/etc/passwd" || echo 'tahoe:x:1000:1000:TahoeOS Live User:/home/tahoe:/usr/bin/zsh' >> "${AIROOTFS}/etc/passwd"
 else
   echo 'root:x:0:0:root:/root:/usr/bin/bash' > "${AIROOTFS}/etc/passwd"
-  echo 'tahoe:x:1000:1000:TahoeOS Live User:/home/tahoe:/bin/bash' >> "${AIROOTFS}/etc/passwd"
+  echo 'tahoe:x:1000:1000:TahoeOS Live User:/home/tahoe:/usr/bin/zsh' >> "${AIROOTFS}/etc/passwd"
 fi
 
 TAHOE_HASH="$(openssl passwd -6 tahoe)"

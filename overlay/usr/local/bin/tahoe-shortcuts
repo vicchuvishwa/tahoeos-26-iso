@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""TahoeOS 26 Shortcuts & Automations — card-based Liquid Glass quick automation runner."""
+from __future__ import annotations
+
+import json
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/tahoe")
+import tahoe_ui as ui
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+SHORTCUTS_FILE = Path.home() / ".config" / "tahoe" / "shortcuts.json"
+
+DEFAULTS = [
+    {"name": "Toggle Light / Dark", "icon": "󰖨", "color": "#007AFF", "cmd": "/usr/local/bin/tahoe-appearance-mode toggle"},
+    {"name": "Quick Screenshot", "icon": "󰹑", "color": "#34C759", "cmd": "spectacle"},
+    {"name": "Open Control Center", "icon": "󰒓", "color": "#5856D6", "cmd": "/usr/local/bin/tahoe-control-center"},
+    {"name": "Spotlight Search", "icon": "󰍉", "color": "#007AFF", "cmd": "/usr/local/bin/tahoe-spotlight"},
+    {"name": "Customize Folder", "icon": "󰉋", "color": "#FF9500", "cmd": "/usr/local/bin/tahoe-folder-style"},
+    {"name": "Open Journal", "icon": "󱞁", "color": "#AF52DE", "cmd": "/usr/local/bin/tahoe-journal"},
+    {"name": "Work Layout", "icon": "󰕮", "color": "#0A84FF", "cmd": "sh -c 'dolphin & konsole &'"},
+    {"name": "System Specs", "icon": "󰋼", "color": "#64D2FF", "cmd": "/usr/local/bin/tahoe-about"},
+    {"name": "Clean Old Downloads", "icon": "󰩺", "color": "#FF3B30", "cmd": "sh -c 'find ~/Downloads -type f -mtime +30 -delete'"},
+]
+
+
+def load_shortcuts() -> list[dict]:
+    if SHORTCUTS_FILE.exists():
+        try:
+            data = json.loads(SHORTCUTS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, list) and data:
+                return data
+        except Exception:
+            pass
+    return list(DEFAULTS)
+
+
+def save_shortcuts(items: list[dict]) -> None:
+    SHORTCUTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SHORTCUTS_FILE.write_text(json.dumps(items, indent=2), encoding="utf-8")
+
+
+class ShortcutsApp(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Shortcuts — TahoeOS 26")
+        self.resize(820, 520)
+        self.items = load_shortcuts()
+
+        root = QFrame()
+        root.setObjectName("GlassRoot")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 10, 10, 10)
+        outer.addWidget(root)
+
+        vl = QVBoxLayout(root)
+        vl.setContentsMargins(20, 18, 20, 18)
+        vl.setSpacing(14)
+
+        hdr = QHBoxLayout()
+        t = QLabel("Shortcuts & Automations")
+        t.setFont(ui.ui_font(16, ui.QFont.Weight.Bold))
+        add_btn = QPushButton("+ Add Shortcut")
+        add_btn.setObjectName("PillBtn")
+        ui.set_prop(add_btn, "active", "true")
+        add_btn.clicked.connect(self.add_shortcut)
+        hdr.addWidget(t)
+        hdr.addStretch(1)
+        hdr.addWidget(add_btn)
+        vl.addLayout(hdr)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.grid_host = QWidget()
+        self.grid = QGridLayout(self.grid_host)
+        self.grid.setSpacing(12)
+        self.scroll.setWidget(self.grid_host)
+        vl.addWidget(self.scroll, 1)
+
+        self.status = QLabel("Click any shortcut card to run it.")
+        self.status.setStyleSheet("font-size: 11px; opacity: 0.72;")
+        vl.addWidget(self.status)
+
+        self.setStyleSheet(ui.base_qss(ui.load_state().get("mode", "light")))
+        self.rebuild_grid()
+
+    def rebuild_grid(self) -> None:
+        while self.grid.count():
+            item = self.grid.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for idx, sc in enumerate(self.items):
+            btn = QPushButton(f"{sc.get('icon', '⚡')}\n\n{sc['name']}")
+            btn.setMinimumSize(180, 112)
+            color = sc.get("color", "#007AFF")
+            btn.setStyleSheet(
+                f"QPushButton {{ background-color: {color}; color: white; border-radius: 20px; "
+                "border: 1px solid rgba(255,255,255,140); font-weight: 600; font-size: 13px; padding: 14px; }"
+                "QPushButton:hover { border: 2px solid white; }"
+            )
+            btn.clicked.connect(lambda _=False, s=sc: self.run_sc(s))
+            self.grid.addWidget(btn, idx // 3, idx % 3)
+
+    def run_sc(self, sc: dict) -> None:
+        try:
+            subprocess.Popen(
+                shlex.split(sc["cmd"]),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            self.status.setText(f"Ran: {sc['name']}")
+        except Exception as exc:
+            self.status.setText(f"Error: {exc}")
+
+    def add_shortcut(self) -> None:
+        name, ok = QInputDialog.getText(self, "New Shortcut", "Shortcut name:")
+        if not ok or not name.strip():
+            return
+        cmd, ok = QInputDialog.getText(self, "New Shortcut", "Command to run:")
+        if not ok or not cmd.strip():
+            return
+        self.items.append({"name": name.strip(), "icon": "⚡", "color": "#007AFF", "cmd": cmd.strip()})
+        save_shortcuts(self.items)
+        self.rebuild_grid()
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("Shortcuts")
+    w = ShortcutsApp()
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

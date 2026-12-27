@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Atomic TahoeOS 26 Light/Dark Liquid Glass + Icon Tint switcher.
+# Usage:
+#   tahoe-appearance-mode light|dark|toggle
+#   tahoe-appearance-mode tint <default|purple|red|orange|yellow|green|grey>
+
+STATE_DIR="${HOME}/.config/tahoe"
+STATE_FILE="${STATE_DIR}/state.json"
+mkdir -p "${STATE_DIR}"
+
+read_state() {
+  python3 - "$STATE_FILE" "$1" "$2" <<'PY'
+import json, sys
+p, k, d = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(p, "r", encoding="utf-8") as f:
+        print(json.load(f).get(k, d))
+except Exception:
+    print(d)
+PY
+}
+
+write_state() {
+  python3 - "$STATE_FILE" "$1" "$2" <<'PY'
+import json, sys
+from pathlib import Path
+p, k, v = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+data = {}
+if p.exists():
+    try: data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception: data = {}
+data[k] = v
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+PY
+}
+
+apply_icons() {
+  local mode="$1"
+  local tint="$2"
+  local suffix=""
+  [[ "${mode}" == "dark" ]] && suffix="-dark"
+  local theme_name="MacTahoe${suffix}"
+  if [[ "${tint}" != "default" && "${tint}" != "blue" ]]; then
+    local candidate="MacTahoe-${tint}${suffix}"
+    if [[ -d "/usr/share/icons/${candidate}" ]]; then
+      theme_name="${candidate}"
+    fi
+  fi
+  kwriteconfig6 --file kdeglobals --group Icons --key Theme "${theme_name}"
+  for cfg in "${HOME}/.config/gtk-3.0/settings.ini" "${HOME}/.config/gtk-4.0/settings.ini"; do
+    if [[ -f "${cfg}" ]]; then
+      sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=${theme_name}/" "${cfg}"
+    fi
+  done
+  write_state "tint" "${tint}"
+}
+
+apply_mode() {
+  local mode="$1"
+  local tint
+  tint="$(read_state tint default)"
+
+  if [[ "${mode}" == "dark" ]]; then
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme "MacTahoeDark"
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "com.github.vinceliuice.MacTahoe-Dark"
+    kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "kvantum-dark"
+    kwriteconfig6 --file plasmarc --group Theme --key name "MacTahoe-Dark"
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__MacTahoe-Dark"
+    kwriteconfig6 --file kwinrc --group Round-Corners --key OutlineColor "255,255,255"
+    kwriteconfig6 --file kwinrc --group Round-Corners --key OutlineColor2 "140,185,255"
+    kwriteconfig6 --file kwinrc --group Round-Corners --key ActiveOutlineAlpha 92
+    kwriteconfig6 --file kwinrc --group Round-Corners --key InactiveOutlineAlpha 42
+    kwriteconfig6 --file kwinrc --group Round-Corners --key ActiveShadowAlpha 135
+    kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme "MacTahoeDark"
+    kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "TahoeDark.profile"
+    WALL="/usr/share/wallpapers/MacTahoe-Dark/contents/images/3840x2160.jpeg"
+    GTK_THEME="MacTahoe-Dark"
+    GTK_PREFER=1
+  else
+    mode="light"
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme "MacTahoeLight"
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "com.github.vinceliuice.MacTahoe-Light"
+    kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "kvantum"
+    kwriteconfig6 --file plasmarc --group Theme --key name "MacTahoe-Light"
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__MacTahoe-Light"
+    kwriteconfig6 --file kwinrc --group Round-Corners --key OutlineColor "255,255,255"
+    kwriteconfig6 --file kwinrc --group Round-Corners --key OutlineColor2 "120,195,255"
+    kwriteconfig6 --file kwinrc --group Round-Corners --key ActiveOutlineAlpha 145
+    kwriteconfig6 --file kwinrc --group Round-Corners --key InactiveOutlineAlpha 70
+    kwriteconfig6 --file kwinrc --group Round-Corners --key ActiveShadowAlpha 95
+    kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme "MacTahoeLight"
+    kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "TahoeLight.profile"
+    WALL="/usr/share/wallpapers/MacTahoe-Light/contents/images/3840x2160.jpeg"
+    GTK_THEME="MacTahoe-Light"
+    GTK_PREFER=0
+  fi
+
+  apply_icons "${mode}" "${tint}"
+
+  for cfg in "${HOME}/.config/gtk-3.0/settings.ini" "${HOME}/.config/gtk-4.0/settings.ini"; do
+    if [[ -f "${cfg}" ]]; then
+      sed -i \
+        -e "s/^gtk-theme-name=.*/gtk-theme-name=${GTK_THEME}/" \
+        -e "s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=${GTK_PREFER}/" \
+        "${cfg}"
+    fi
+  done
+
+  if [[ -d "/usr/share/themes/${GTK_THEME}/gtk-4.0" ]]; then
+    mkdir -p "${HOME}/.config/gtk-4.0"
+    cp -rf "/usr/share/themes/${GTK_THEME}/gtk-4.0/assets" "${HOME}/.config/gtk-4.0/" 2>/dev/null || true
+    cp -f "/usr/share/themes/${GTK_THEME}/gtk-4.0/gtk.css" "${HOME}/.config/gtk-4.0/" 2>/dev/null || true
+    cp -f "/usr/share/themes/${GTK_THEME}/gtk-4.0/gtk-dark.css" "${HOME}/.config/gtk-4.0/" 2>/dev/null || true
+  fi
+
+  if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+    if [[ "${mode}" == "dark" ]]; then
+      plasma-apply-colorscheme MacTahoeDark >/dev/null 2>&1 || true
+    else
+      plasma-apply-colorscheme MacTahoeLight >/dev/null 2>&1 || true
+    fi
+  fi
+  if command -v plasma-apply-desktoptheme >/dev/null 2>&1; then
+    if [[ "${mode}" == "dark" ]]; then
+      plasma-apply-desktoptheme MacTahoe-Dark >/dev/null 2>&1 || true
+    else
+      plasma-apply-desktoptheme MacTahoe-Light >/dev/null 2>&1 || true
+    fi
+  fi
+  if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [[ -f "${WALL}" ]]; then
+    plasma-apply-wallpaperimage "${WALL}" >/dev/null 2>&1 || true
+  fi
+
+  QDBUS="$(command -v qdbus6 || command -v qdbus || true)"
+  if [[ -n "${QDBUS}" ]]; then
+    "${QDBUS}" org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  fi
+
+  write_state "mode" "${mode}"
+}
+
+ACTION="${1:-toggle}"
+case "${ACTION}" in
+  light|dark)
+    apply_mode "${ACTION}"
+    ;;
+  toggle)
+    CUR="$(read_state mode light)"
+    if [[ "${CUR}" == "light" ]]; then apply_mode dark; else apply_mode light; fi
+    ;;
+  tint)
+    NEW_TINT="${2:-default}"
+    CUR_MODE="$(read_state mode light)"
+    apply_icons "${CUR_MODE}" "${NEW_TINT}"
+    ;;
+  *)
+    echo "Usage: $0 <light|dark|toggle|tint <name>>" >&2
+    exit 1
+    ;;
+esac

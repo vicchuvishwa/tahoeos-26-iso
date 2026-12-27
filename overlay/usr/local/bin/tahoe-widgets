@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""TahoeOS 26 Desktop Widgets — Weather, Quick Actions & Photo card matching macOS Tahoe 26."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import threading
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/tahoe")
+import tahoe_ui as ui
+
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QGuiApplication, QPixmap
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+
+def launch(cmd: list[str]) -> None:
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except Exception:
+        pass
+
+
+class DesktopWidgets(QWidget):
+    weather_ready = pyqtSignal(dict)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Tahoe Widgets")
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnBottomHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setFixedWidth(332)
+
+        root_l = QVBoxLayout(self)
+        root_l.setContentsMargins(0, 0, 0, 0)
+        root_l.setSpacing(14)
+
+        # Weather Card (matches Image 2 top-left Tahoe frosted blue card)
+        self.weather_card = QFrame()
+        self.weather_card.setObjectName("GlassCard")
+        self.weather_card.setStyleSheet(
+            "QFrame#GlassCard { background-color: rgba(45, 118, 185, 138); "
+            "border: 1.5px solid rgba(255, 255, 255, 155); border-radius: 22px; }"
+            "QLabel { color: #FFFFFF; }"
+        )
+        wl = QVBoxLayout(self.weather_card)
+        wl.setContentsMargins(16, 14, 16, 14)
+        wl.setSpacing(8)
+        top_w = QHBoxLayout()
+        left_w = QVBoxLayout()
+        self.city_lbl = QLabel(ui.load_state().get("city", "San Francisco"))
+        self.city_lbl.setFont(ui.ui_font(11, ui.QFont.Weight.DemiBold))
+        self.temp_lbl = QLabel("58°")
+        self.temp_lbl.setFont(ui.ui_font(30, ui.QFont.Weight.Light))
+        left_w.addWidget(self.city_lbl)
+        left_w.addWidget(self.temp_lbl)
+        right_w = QVBoxLayout()
+        right_w.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.cond_lbl = QLabel("Mostly Sunny")
+        self.cond_lbl.setFont(ui.ui_font(10, ui.QFont.Weight.Medium))
+        self.cond_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.hilo_lbl = QLabel("H:67°  L:52°")
+        self.hilo_lbl.setStyleSheet("color: rgba(255,255,255,220); font-size: 11px;")
+        self.hilo_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
+        right_w.addWidget(self.cond_lbl)
+        right_w.addWidget(self.hilo_lbl)
+        top_w.addLayout(left_w)
+        top_w.addStretch(1)
+        top_w.addLayout(right_w)
+        wl.addLayout(top_w)
+
+        self.hours_row = QHBoxLayout()
+        self.hour_labels: list[QLabel] = []
+        for hr, temp in [("9AM", "59°"), ("12PM", "63°"), ("3PM", "66°"), ("6PM", "62°"), ("9PM", "57°")]:
+            lbl = QLabel(f"{hr}\n{temp}")
+            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl.setStyleSheet("font-size: 11px; color: rgba(255,255,255,235);")
+            self.hour_labels.append(lbl)
+            self.hours_row.addWidget(lbl)
+        wl.addLayout(self.hours_row)
+        root_l.addWidget(self.weather_card)
+
+        # Second Row: Quick Actions card + Photo card
+        bot_row = QHBoxLayout()
+        bot_row.setSpacing(14)
+
+        qa_card = QFrame()
+        qa_card.setObjectName("GlassCard")
+        qa_card.setFixedSize(159, 150)
+        qa_card.setStyleSheet(
+            "QFrame#GlassCard { background-color: rgba(255, 255, 255, 215); "
+            "border: 1.5px solid rgba(255, 255, 255, 240); border-radius: 22px; }"
+            "QPushButton { background: transparent; border: none; color: #0F172A; font-size: 20px; border-radius: 14px; }"
+            "QPushButton:hover { background: rgba(0, 122, 255, 32); }"
+        )
+        ql = QVBoxLayout(qa_card)
+        ql.setContentsMargins(12, 12, 12, 12)
+        title_qa = QLabel("Quick Actions")
+        title_qa.setStyleSheet("color: #334155; font-size: 11px; font-weight: 600;")
+        ql.addWidget(title_qa)
+        r1 = QHBoxLayout()
+        for sym, tip, cmd in [
+            ("󰍉", "Spotlight", ["/usr/local/bin/tahoe-spotlight"]),
+            ("󰖨", "Light/Dark", ["/usr/local/bin/tahoe-appearance-mode", "toggle"]),
+        ]:
+            b = QPushButton(sym)
+            b.setToolTip(tip)
+            b.setFixedHeight(44)
+            b.clicked.connect(lambda _=False, c=cmd: launch(c))
+            r1.addWidget(b)
+        r2 = QHBoxLayout()
+        for sym, tip, cmd in [
+            ("󰹑", "Capture", ["spectacle"]),
+            ("󱞁", "Journal", ["/usr/local/bin/tahoe-journal"]),
+        ]:
+            b = QPushButton(sym)
+            b.setToolTip(tip)
+            b.setFixedHeight(44)
+            b.clicked.connect(lambda _=False, c=cmd: launch(c))
+            r2.addWidget(b)
+        ql.addLayout(r1)
+        ql.addLayout(r2)
+        bot_row.addWidget(qa_card)
+
+        photo_card = QFrame()
+        photo_card.setObjectName("GlassCard")
+        photo_card.setFixedSize(159, 150)
+        photo_card.setStyleSheet(
+            "QFrame#GlassCard { background-color: rgba(255, 255, 255, 110); "
+            "border: 1.5px solid rgba(255, 255, 255, 185); border-radius: 22px; }"
+        )
+        pl = QVBoxLayout(photo_card)
+        pl.setContentsMargins(6, 6, 6, 6)
+        pic = QLabel()
+        pic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pic.setStyleSheet("border-radius: 17px;")
+        wall = Path("/usr/share/wallpapers/MacTahoe-Light/contents/images/3840x2160.jpeg")
+        if wall.exists():
+            pm = QPixmap(str(wall)).scaled(147, 138, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+            pic.setPixmap(pm)
+        pl.addWidget(pic)
+        bot_row.addWidget(photo_card)
+        root_l.addLayout(bot_row)
+
+        self.weather_ready.connect(self.update_weather_ui)
+        self.position_top_left()
+        self.fetch_weather_async()
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.fetch_weather_async)
+        self.timer.start(15 * 60 * 1000)
+
+    def position_top_left(self) -> None:
+        self.adjustSize()
+        screen = QGuiApplication.primaryScreen()
+        if screen:
+            geo = screen.availableGeometry()
+            self.move(geo.left() + 18, geo.top() + 18)
+
+    def fetch_weather_async(self) -> None:
+        city = ui.load_state().get("city", "San Francisco")
+        def _worker():
+            try:
+                url = f"https://wttr.in/{urllib.parse.quote(city)}?format=j1"
+                req = urllib.request.Request(url, headers={"User-Agent": "TahoeOS-Weather/1.0"})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                self.weather_ready.emit({"city": city, "data": data})
+            except Exception:
+                pass
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def update_weather_ui(self, payload: dict) -> None:
+        try:
+            data = payload["data"]
+            cur = data["current_condition"][0]
+            today = data["weather"][0]
+            self.city_lbl.setText(payload["city"])
+            self.temp_lbl.setText(f"{cur['temp_F']}°")
+            self.cond_lbl.setText(cur["weatherDesc"][0]["value"][:18])
+            self.hilo_lbl.setText(f"H:{today['maxtempF']}°  L:{today['mintempF']}°")
+            hourly = today.get("hourly", [])
+            for idx, lbl in enumerate(self.hour_labels):
+                if idx < len(hourly):
+                    t_hr = int(hourly[idx]["time"]) // 100
+                    ampm = f"{t_hr % 12 or 12}{'AM' if t_hr < 12 else 'PM'}"
+                    lbl.setText(f"{ampm}\n{hourly[idx]['tempF']}°")
+        except Exception:
+            pass
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("Tahoe Widgets")
+    w = DesktopWidgets()
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

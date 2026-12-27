@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""TahoeOS 26 Control Center — floating Liquid Glass panel matching macOS Tahoe 26."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/tahoe")
+import tahoe_ui as ui
+
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QGuiApplication, QIcon
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
+
+TINTS = ["default", "purple", "red", "orange", "yellow", "green", "grey"]
+
+
+def launch_detached(cmd: list[str]) -> None:
+    try:
+        subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except Exception:
+        pass
+
+
+class ControlCenter(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Tahoe Control Center")
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setFixedWidth(366)
+
+        self.root = QFrame(self)
+        self.root.setObjectName("GlassRoot")
+        ui.apply_shadow(self.root, blur=42, y=14, alpha=85)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 14, 14, 14)
+        outer.addWidget(self.root)
+
+        self.layout_root = QVBoxLayout(self.root)
+        self.layout_root.setContentsMargins(16, 16, 16, 16)
+        self.layout_root.setSpacing(12)
+
+        # Row 1: Connectivity + Now Playing
+        top_grid = QHBoxLayout()
+        top_grid.setSpacing(10)
+
+        conn_col = QVBoxLayout()
+        conn_col.setSpacing(8)
+        self.wifi_btn = self._make_tile("Wi-Fi", "Checking...", "󰤨")
+        self.wifi_btn.clicked.connect(self.toggle_wifi)
+        conn_col.addWidget(self.wifi_btn)
+
+        mini_row = QHBoxLayout()
+        mini_row.setSpacing(8)
+        self.bt_btn = QPushButton("󰂯")
+        self.bt_btn.setObjectName("CircleBtn")
+        self.bt_btn.setFixedSize(46, 46)
+        self.bt_btn.setToolTip("Toggle Bluetooth")
+        self.bt_btn.clicked.connect(self.toggle_bt)
+
+        self.air_btn = QPushButton("󰀂")
+        self.air_btn.setObjectName("CircleBtn")
+        self.air_btn.setFixedSize(46, 46)
+        self.air_btn.setToolTip("Toggle Local Share (KDE Connect)")
+        self.air_btn.clicked.connect(self.toggle_airdrop)
+
+        self.tint_btn = QPushButton("󰏘")
+        self.tint_btn.setObjectName("CircleBtn")
+        self.tint_btn.setFixedSize(46, 46)
+        self.tint_btn.setToolTip("Cycle Icon Tint")
+        self.tint_btn.clicked.connect(self.cycle_tint)
+
+        mini_row.addWidget(self.bt_btn)
+        mini_row.addWidget(self.air_btn)
+        mini_row.addWidget(self.tint_btn)
+        conn_col.addLayout(mini_row)
+        top_grid.addLayout(conn_col, 1)
+
+        # Now Playing card
+        media_card = QFrame()
+        media_card.setObjectName("GlassCard")
+        ml = QVBoxLayout(media_card)
+        ml.setContentsMargins(12, 10, 12, 10)
+        ml.setSpacing(4)
+        self.media_title = QLabel("Not Playing")
+        self.media_title.setFont(ui.ui_font(10, ui.QFont.Weight.DemiBold))
+        self.media_title.setWordWrap(True)
+        self.media_artist = QLabel("No active media")
+        self.media_artist.setStyleSheet("font-size: 11px; opacity: 0.72;")
+        ml.addWidget(self.media_title)
+        ml.addWidget(self.media_artist)
+        ml.addStretch(1)
+        ctrl_row = QHBoxLayout()
+        ctrl_row.setSpacing(6)
+        for sym, action in [("󰒮", "previous"), ("󰐎", "play-pause"), ("󰒭", "next")]:
+            b = QPushButton(sym)
+            b.setObjectName("CircleBtn")
+            b.setFixedSize(34, 34)
+            b.clicked.connect(lambda _=False, a=action: self.media_cmd(a))
+            ctrl_row.addWidget(b)
+        ml.addLayout(ctrl_row)
+        top_grid.addWidget(media_card, 1)
+        self.layout_root.addLayout(top_grid)
+
+        # Row 2: Focus + Appearance Mode
+        mid_row = QHBoxLayout()
+        mid_row.setSpacing(10)
+        self.focus_btn = self._make_tile("Focus", "Off", "󰽥")
+        self.focus_btn.clicked.connect(self.toggle_focus)
+        self.mode_btn = self._make_tile("Appearance", "Light Glass", "󰖨")
+        self.mode_btn.clicked.connect(self.toggle_mode)
+        mid_row.addWidget(self.focus_btn, 1)
+        mid_row.addWidget(self.mode_btn, 1)
+        self.layout_root.addLayout(mid_row)
+
+        # Row 3: Display Brightness slider
+        disp_card = QFrame()
+        disp_card.setObjectName("GlassCard")
+        dl = QVBoxLayout(disp_card)
+        dl.setContentsMargins(12, 10, 12, 10)
+        dl.setSpacing(6)
+        self.disp_label = QLabel("Display")
+        self.disp_label.setFont(ui.ui_font(9, ui.QFont.Weight.DemiBold))
+        self.disp_slider = QSlider(Qt.Orientation.Horizontal)
+        self.disp_slider.setRange(10, 100)
+        self.disp_slider.setValue(85)
+        self.disp_slider.valueChanged.connect(self.set_brightness)
+        dl.addWidget(self.disp_label)
+        dl.addWidget(self.disp_slider)
+        self.layout_root.addWidget(disp_card)
+
+        # Row 4: Sound Volume slider
+        snd_card = QFrame()
+        snd_card.setObjectName("GlassCard")
+        sl = QVBoxLayout(snd_card)
+        sl.setContentsMargins(12, 10, 12, 10)
+        sl.setSpacing(6)
+        snd_hdr = QHBoxLayout()
+        self.snd_label = QLabel("Sound")
+        self.snd_label.setFont(ui.ui_font(9, ui.QFont.Weight.DemiBold))
+        self.mute_btn = QPushButton("Mute")
+        self.mute_btn.setObjectName("PillBtn")
+        self.mute_btn.setFixedHeight(26)
+        self.mute_btn.setStyleSheet("padding: 2px 10px; font-size: 11px;")
+        self.mute_btn.clicked.connect(self.toggle_mute)
+        snd_hdr.addWidget(self.snd_label)
+        snd_hdr.addStretch(1)
+        snd_hdr.addWidget(self.mute_btn)
+        self.snd_slider = QSlider(Qt.Orientation.Horizontal)
+        self.snd_slider.setRange(0, 100)
+        self.snd_slider.setValue(60)
+        self.snd_slider.valueChanged.connect(self.set_volume)
+        sl.addLayout(snd_hdr)
+        sl.addWidget(self.snd_slider)
+        self.layout_root.addWidget(snd_card)
+
+        # Row 5: Quick Action Grid (Calculator, Timer, Screenshot, Settings, Spotlight, About)
+        quick_grid = QGridLayout()
+        quick_grid.setSpacing(8)
+        actions = [
+            ("󰪚  Calc", ["kcalc"]),
+            ("󱎫  Clock", ["kclock"]),
+            ("󰹑  Capture", ["spectacle"]),
+            ("󰍉  Spotlight", ["/usr/local/bin/tahoe-spotlight"]),
+            ("󰒓  Settings", ["systemsettings"]),
+            ("󰋼  About", ["/usr/local/bin/tahoe-about"]),
+        ]
+        for idx, (label, cmd) in enumerate(actions):
+            btn = QPushButton(label)
+            btn.setObjectName("PillBtn")
+            btn.setMinimumHeight(40)
+            btn.clicked.connect(lambda _=False, c=cmd: (launch_detached(c), self.close()))
+            quick_grid.addWidget(btn, idx // 3, idx % 3)
+        self.layout_root.addLayout(quick_grid)
+
+        self.apply_theme()
+        self.refresh_status()
+        self.position_top_right()
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh_status)
+        self.timer.start(2500)
+
+    def _make_tile(self, title: str, subtitle: str, icon_char: str) -> QPushButton:
+        btn = QPushButton(f"{icon_char}  {title}\n     {subtitle}")
+        btn.setObjectName("PillBtn")
+        btn.setMinimumHeight(54)
+        btn.setStyleSheet("text-align: left; padding: 8px 12px;")
+        btn._base_title = title  # type: ignore[attr-defined]
+        btn._base_icon = icon_char  # type: ignore[attr-defined]
+        return btn
+
+    def _set_tile(self, btn: QPushButton, subtitle: str, active: bool) -> None:
+        title = getattr(btn, "_base_title", "")
+        icon_char = getattr(btn, "_base_icon", "")
+        btn.setText(f"{icon_char}  {title}\n     {subtitle}")
+        ui.set_prop(btn, "active", "true" if active else "false")
+
+    def apply_theme(self) -> None:
+        mode = ui.load_state().get("mode", "light")
+        self.setStyleSheet(ui.base_qss(mode))
+        self._set_tile(
+            self.mode_btn,
+            "Dark Glass" if mode == "dark" else "Light Glass",
+            mode == "dark",
+        )
+        self.mode_btn._base_icon = "󰖔" if mode == "dark" else "󰖨"  # type: ignore[attr-defined]
+        self._set_tile(
+            self.mode_btn,
+            "Dark Glass" if mode == "dark" else "Light Glass",
+            mode == "dark",
+        )
+
+    def position_top_right(self) -> None:
+        self.adjustSize()
+        screen = QGuiApplication.primaryScreen()
+        if screen:
+            geo = screen.availableGeometry()
+            x = geo.right() - self.width() - 8
+            y = geo.top() + 8
+            self.move(max(geo.left(), x), max(geo.top(), y))
+
+    def refresh_status(self) -> None:
+        state = ui.load_state()
+        # Wi-Fi
+        wifi_on = ui.run_cmd(["nmcli", "radio", "wifi"]).lower() == "enabled"
+        ssid = ""
+        if wifi_on:
+            for line in ui.run_cmd(["nmcli", "-t", "-f", "ACTIVE,SSID", "dev", "wifi"]).splitlines():
+                if line.startswith("yes:"):
+                    ssid = line.split(":", 1)[1] or "Connected"
+                    break
+        self._set_tile(self.wifi_btn, ssid if wifi_on else "Off", wifi_on)
+
+        # Bluetooth
+        bt_out = ui.run_cmd(["bluetoothctl", "show"])
+        bt_on = "Powered: yes" in bt_out
+        ui.set_prop(self.bt_btn, "active", "true" if bt_on else "false")
+
+        # AirDrop / KDE Connect
+        ui.set_prop(self.air_btn, "active", "true" if state.get("airdrop", True) else "false")
+
+        # Focus
+        focus = bool(state.get("focus", False))
+        self._set_tile(self.focus_btn, "Do Not Disturb" if focus else "Off", focus)
+
+        # Volume
+        vol_out = ui.run_cmd(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+        if vol_out.startswith("Volume:"):
+            parts = vol_out.split()
+            try:
+                pct = int(round(float(parts[1]) * 100))
+                self.snd_slider.blockSignals(True)
+                self.snd_slider.setValue(max(0, min(100, pct)))
+                self.snd_slider.blockSignals(False)
+                muted = "MUTED" in vol_out
+                self.snd_label.setText(f"Sound  ·  {'Muted' if muted else f'{pct}%'}")
+                ui.set_prop(self.mute_btn, "active", "true" if muted else "false")
+            except Exception:
+                pass
+
+        # Brightness
+        br_raw = ui.run_cmd(["brightnessctl", "-m"])
+        if br_raw and "," in br_raw:
+            fields = br_raw.split(",")
+            if len(fields) >= 4 and fields[3].endswith("%"):
+                try:
+                    pct = int(fields[3].rstrip("%"))
+                    self.disp_slider.blockSignals(True)
+                    self.disp_slider.setValue(max(10, min(100, pct)))
+                    self.disp_slider.blockSignals(False)
+                    self.disp_label.setText(f"Display  ·  {pct}%")
+                except Exception:
+                    pass
+
+        # Now Playing
+        title = ui.run_cmd(["playerctl", "metadata", "title"])
+        artist = ui.run_cmd(["playerctl", "metadata", "artist"])
+        if title:
+            self.media_title.setText(title[:32])
+            self.media_artist.setText((artist or "Playing")[:32])
+        else:
+            self.media_title.setText("Not Playing")
+            self.media_artist.setText("Open Music to play")
+
+    def toggle_wifi(self) -> None:
+        wifi_on = ui.run_cmd(["nmcli", "radio", "wifi"]).lower() == "enabled"
+        ui.run_cmd(["nmcli", "radio", "wifi", "off" if wifi_on else "on"])
+        self.refresh_status()
+
+    def toggle_bt(self) -> None:
+        bt_on = "Powered: yes" in ui.run_cmd(["bluetoothctl", "show"])
+        ui.run_cmd(["bluetoothctl", "power", "off" if bt_on else "on"])
+        self.refresh_status()
+
+    def toggle_airdrop(self) -> None:
+        st = ui.load_state()
+        new_val = not bool(st.get("airdrop", True))
+        ui.save_state({"airdrop": new_val})
+        if new_val:
+            launch_detached(["kdeconnect-app"])
+        self.refresh_status()
+
+    def toggle_focus(self) -> None:
+        st = ui.load_state()
+        new_val = not bool(st.get("focus", False))
+        ui.save_state({"focus": new_val})
+        if new_val:
+            ui.run_cmd([
+                "qdbus6", "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                "org.kde.NotificationManager.Inhibit", "TahoeFocus", "Focus mode enabled", "{}"
+            ])
+        self.refresh_status()
+
+    def toggle_mode(self) -> None:
+        ui.run_cmd(["/usr/local/bin/tahoe-appearance-mode", "toggle"], timeout=6.0)
+        self.apply_theme()
+
+    def cycle_tint(self) -> None:
+        cur = ui.load_state().get("tint", "default")
+        idx = (TINTS.index(cur) + 1) % len(TINTS) if cur in TINTS else 1
+        nxt = TINTS[idx]
+        ui.run_cmd(["/usr/local/bin/tahoe-appearance-mode", "tint", nxt], timeout=4.0)
+        self.tint_btn.setToolTip(f"Icon Tint: {nxt.title()}")
+
+    def set_brightness(self, val: int) -> None:
+        self.disp_label.setText(f"Display  ·  {val}%")
+        ui.run_cmd(["brightnessctl", "set", f"{val}%"])
+
+    def set_volume(self, val: int) -> None:
+        self.snd_label.setText(f"Sound  ·  {val}%")
+        ui.run_cmd(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{val / 100.0:.2f}"])
+
+    def toggle_mute(self) -> None:
+        ui.run_cmd(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+        self.refresh_status()
+
+    def media_cmd(self, action: str) -> None:
+        ui.run_cmd(["playerctl", action])
+        QTimer.singleShot(250, self.refresh_status)
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.close()
+        super().keyPressEvent(event)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("Tahoe Control Center")
+    win = ControlCenter()
+    win.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Spotlight
+Comment=Search apps, files, actions, clipboard, and math
+Exec=/usr/local/bin/tahoe-spotlight
+Icon=edit-find
+Categories=Utility;
+Terminal=false

@@ -1,0 +1,24 @@
+# TahoeOS 26 Starship Prompt (clean macOS-style minimal prompt)
+format = "$username$directory$git_branch$git_status$character"
+add_newline = false
+
+[username]
+show_always = false
+style_user = "bold blue"
+format = "[$user]($style) "
+
+[directory]
+style = "bold cyan"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[git_branch]
+symbol = " "
+style = "bold purple"
+
+[git_status]
+style = "yellow"
+
+[character]
+success_symbol = "[❯](bold blue)"
+error_symbol = "[❯](bold red)"

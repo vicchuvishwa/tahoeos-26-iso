@@ -1,12 +1,17 @@
 [General]
 BrowseThroughArchives=false
+RememberOpenedTabs=true
 ShowFullPath=false
 Version=202
-ViewPropsTimestamp=2026,12,26,0,0,0
+ViewPropsTimestamp=2026,12,27,0,0,0
 
 [IconsMode]
+IconSize=64
 PreviewSize=64
 
 [MainWindow]
 MenuBar=Disabled
 ToolBarsMovable=Disabled
+
+[PreviewSettings]
+Plugins=appimagethumbnail,audiothumbnail,comicbookthumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,ffmpegthumbs,imagethumbnail,jpegthumbnail,kraorathumbnail,opendocumentthumbnail,svgthumbnail,textthumbnail

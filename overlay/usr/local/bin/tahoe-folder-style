@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""TahoeOS 26 Folder Customizer — assign colors and symbols/emoji to folders via .directory."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/tahoe")
+import tahoe_ui as ui
+
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+FOLDER_ICONS = [
+    ("Default Blue", "folder-blue", "#0A84FF"),
+    ("Purple", "folder-violet", "#AF52DE"),
+    ("Red / Pink", "folder-red", "#FF3B30"),
+    ("Orange", "folder-orange", "#FF9500"),
+    ("Yellow", "folder-yellow", "#FFCC00"),
+    ("Green", "folder-green", "#34C759"),
+    ("Grey", "folder-grey", "#8E8E93"),
+    ("Projects", "folder-development", "#5856D6"),
+    ("Music", "folder-music", "#FF2D55"),
+    ("Photos", "folder-pictures", "#64D2FF"),
+    ("Favorites", "folder-favorites", "#FF9F0A"),
+    ("Cloud", "folder-cloud", "#30B0C7"),
+]
+
+
+class FolderStyleApp(QWidget):
+    def __init__(self, initial_dir: str | None = None) -> None:
+        super().__init__()
+        self.setWindowTitle("Customize Folder — TahoeOS 26")
+        self.setFixedSize(460, 360)
+        self.target = Path(initial_dir) if initial_dir else Path.home() / "Documents"
+
+        root = QFrame()
+        root.setObjectName("GlassRoot")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 10, 10, 10)
+        outer.addWidget(root)
+
+        vl = QVBoxLayout(root)
+        vl.setContentsMargins(20, 18, 20, 18)
+        vl.setSpacing(12)
+
+        t = QLabel("Customize Folder Color & Icon")
+        t.setFont(ui.ui_font(14, ui.QFont.Weight.Bold))
+        vl.addWidget(t)
+
+        pr = QHBoxLayout()
+        self.path_lbl = QLabel(str(self.target))
+        self.path_lbl.setStyleSheet("opacity: 0.78; font-size: 11px;")
+        pick = QPushButton("Choose…")
+        pick.setObjectName("PillBtn")
+        pick.clicked.connect(self.choose_dir)
+        pr.addWidget(self.path_lbl, 1)
+        pr.addWidget(pick)
+        vl.addLayout(pr)
+
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        for idx, (label, icon_name, hex_c) in enumerate(FOLDER_ICONS):
+            b = QPushButton(label)
+            b.setMinimumHeight(40)
+            b.setStyleSheet(
+                f"QPushButton {{ background-color: {hex_c}; color: white; border-radius: 14px; font-weight: 600; }}"
+                "QPushButton:hover { border: 2px solid white; }"
+            )
+            b.clicked.connect(lambda _=False, ic=icon_name, lb=label: self.apply_icon(ic, lb))
+            grid.addWidget(b, idx // 3, idx % 3)
+        vl.addLayout(grid)
+
+        self.status = QLabel("Select a folder style above.")
+        self.status.setStyleSheet("font-size: 11px; opacity: 0.72;")
+        vl.addWidget(self.status)
+
+        self.setStyleSheet(ui.base_qss(ui.load_state().get("mode", "light")))
+
+    def choose_dir(self) -> None:
+        chosen = QFileDialog.getExistingDirectory(self, "Choose Folder", str(self.target))
+        if chosen:
+            self.target = Path(chosen)
+            self.path_lbl.setText(str(self.target))
+
+    def apply_icon(self, icon_name: str, label: str) -> None:
+        try:
+            self.target.mkdir(parents=True, exist_ok=True)
+            dot = self.target / ".directory"
+            dot.write_text(f"[Desktop Entry]\nIcon={icon_name}\n", encoding="utf-8")
+            self.status.setText(f"Applied '{label}' to {self.target.name}. Refresh Dolphin (F5).")
+        except Exception as exc:
+            self.status.setText(f"Error: {exc}")
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    arg = sys.argv[1] if len(sys.argv) > 1 else None
+    w = FolderStyleApp(arg)
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

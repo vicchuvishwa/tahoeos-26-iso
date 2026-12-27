@@ -1,4 +1,4 @@
-# Verified official Arch Linux packages for TahoeOS 26 v2 (KDE Plasma 6 / Wayland)
+# Verified official Arch Linux packages for TahoeOS 26 v3 (Light Liquid Glass + Full App Suite)
 plasma-desktop
 plasma-workspace
 plasma-integration
@@ -6,13 +6,16 @@ plasma-nm
 plasma-pa
 plasma-systemmonitor
 plasma-browser-integration
+plasma-disks
 kdeplasma-addons
 kde-gtk-config
 kwin
 kscreen
 kdecoration
 kio-extras
+kactivitymanagerd
 powerdevil
+bluedevil
 layer-shell-qt
 sddm
 sddm-kcm
@@ -22,8 +25,10 @@ kvantum
 kvantum-qt5
 qt6-svg
 qt6-multimedia
+qt6-multimedia-ffmpeg
 qt6-wayland
 qt5-svg
+# Upgraded default apps
 konsole
 dolphin
 kate
@@ -31,26 +36,46 @@ ark
 spectacle
 gwenview
 okular
-pipewire
-pipewire-pulse
-wireplumber
-networkmanager
-bluez
-bluez-utils
-appmenu-gtk-module
-libdbusmenu-glib
-libdbusmenu-gtk3
-libdbusmenu-qt5
+kcalc
+kclock
+kweather
+elisa
+haruna
+kcolorchooser
+kdeconnect
+ffmpegthumbs
+kdegraphics-thumbnailers
+kimageformats
+libheif
+# Browser & shell experience
 firefox
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+starship
 fastfetch
 flatpak
+# Tahoe native PyQt6 apps & hardware control backends
+python-pyqt6
+python-psutil
+python-requests
+playerctl
+brightnessctl
+wl-clipboard
+libpulse
+pavucontrol
+# Theme, fonts & rendering
 git
 sassc
 gnome-themes-extra
+breeze-gtk
+xsettingsd
+dconf
 fontconfig
 freetype2
 inter-font
 ttf-jetbrains-mono
+ttf-jetbrains-mono-nerd
 ttf-liberation
 otf-font-awesome
 noto-fonts

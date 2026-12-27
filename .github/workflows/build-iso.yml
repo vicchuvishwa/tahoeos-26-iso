@@ -32,7 +32,7 @@ jobs:
 
       - name: Build TahoeOS 26 ISO
         run: |
-          chmod +x build.sh overlay/usr/local/bin/tahoe-first-run.sh
+          chmod +x build.sh overlay/usr/local/bin/tahoe-*
           WORK_DIR=/tmp/tahoe-archiso-work OUT_DIR="$GITHUB_WORKSPACE/out" ./build.sh
           ls -lh "$GITHUB_WORKSPACE/out"
 
@@ -44,3 +44,40 @@ jobs:
             out/*.iso
             out/SHA256SUMS
           retention-days: 14
+
+  publish-release:
+    needs: build-iso
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download built ISO server-to-server
+        uses: actions/download-artifact@v4
+        with:
+          name: tahoeos-26-iso
+          path: ./dist
+
+      - name: Prepare release assets
+        run: |
+          cd dist
+          ISO=$(ls *.iso | head -n1)
+          SIZE=$(stat -c%s "$ISO")
+          mkdir -p ../release_assets
+          cp SHA256SUMS ../release_assets/
+          if [ "$SIZE" -gt 1992294400 ]; then
+            split -b 1000m -d -a 2 "$ISO" "../release_assets/${ISO}.part"
+          else
+            cp "$ISO" ../release_assets/
+          fi
+          ls -lh ../release_assets/
+
+      - name: Publish GitHub Release v3.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "v3.0" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          gh release create "v3.0" release_assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "TahoeOS 26 v3.0 (Light Liquid Glass + Full App Suite)" \
+            --notes "Complete macOS Tahoe 26–styled Arch Linux ISO: Light Liquid Glass default, Better Blur DX + Squircle Rounded Corners, native Control Center, Spotlight, Desktop Widgets, Journal, Shortcuts, About & Tint Studio, Folder Customizer, upgraded Konsole (zsh + Starship), Dolphin, Kate, Firefox Safari theme, and full app suite."

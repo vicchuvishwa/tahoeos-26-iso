@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""TahoeOS 26 Spotlight Search — floating Liquid Glass pill with Apps, Files, Actions, Clipboard & math."""
+from __future__ import annotations
+
+import ast
+import configparser
+import operator
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/tahoe")
+import tahoe_ui as ui
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QGuiApplication, QIcon
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+SAFE_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+    ast.Mod: operator.mod,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+}
+
+
+def safe_eval_math(expr: str) -> str | None:
+    expr = expr.strip()
+    if not expr or not any(ch in expr for ch in "+-*/%^"):
+        return None
+    expr = expr.replace("^", "**")
+    try:
+        tree = ast.parse(expr, mode="eval")
+        def _eval(node):
+            if isinstance(node, ast.Expression):
+                return _eval(node.body)
+            if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+                return node.value
+            if isinstance(node, ast.BinOp) and type(node.op) in SAFE_OPS:
+                return SAFE_OPS[type(node.op)](_eval(node.left), _eval(node.right))
+            if isinstance(node, ast.UnaryOp) and type(node.op) in SAFE_OPS:
+                return SAFE_OPS[type(node.op)](_eval(node.operand))
+            raise ValueError("unsafe")
+        val = _eval(tree)
+        if isinstance(val, float) and val.is_integer():
+            return str(int(val))
+        return f"{val:.6g}" if isinstance(val, float) else str(val)
+    except Exception:
+        return None
+
+
+def load_apps() -> list[tuple[str, str, str]]:
+    seen: set[str] = set()
+    apps: list[tuple[str, str, str]] = []
+    dirs = [Path("/usr/share/applications"), Path.home() / ".local/share/applications"]
+    for d in dirs:
+        if not d.exists():
+            continue
+        for f in d.glob("*.desktop"):
+            cp = configparser.ConfigParser(interpolation=None)
+            try:
+                cp.read(f, encoding="utf-8")
+                if not cp.has_section("Desktop Entry"):
+                    continue
+                de = cp["Desktop Entry"]
+                if de.get("NoDisplay", "false").lower() == "true":
+                    continue
+                if de.get("Hidden", "false").lower() == "true":
+                    continue
+                name = de.get("Name", "").strip()
+                exec_cmd = de.get("Exec", "").strip()
+                icon = de.get("Icon", "").strip()
+                if not name or not exec_cmd or name.lower() in seen:
+                    continue
+                seen.add(name.lower())
+                clean_cmd = " ".join(tok for tok in shlex.split(exec_cmd) if not tok.startswith("%"))
+                apps.append((name, clean_cmd, icon))
+            except Exception:
+                continue
+    apps.sort(key=lambda x: x[0].lower())
+    return apps
+
+
+ACTIONS = [
+    ("Switch Light / Dark Glass", "/usr/local/bin/tahoe-appearance-mode toggle", "weather-clear"),
+    ("Open Control Center", "/usr/local/bin/tahoe-control-center", "preferences-system"),
+    ("About TahoeOS 26 & Tint Studio", "/usr/local/bin/tahoe-about", "help-about"),
+    ("Open Journal & Quick Notes", "/usr/local/bin/tahoe-journal", "accessories-text-editor"),
+    ("Open Shortcuts & Automations", "/usr/local/bin/tahoe-shortcuts", "system-run"),
+    ("Customize Folder Color / Emoji", "/usr/local/bin/tahoe-folder-style", "folder"),
+    ("Take Screenshot", "spectacle", "applets-screenshooter"),
+    ("System Settings", "systemsettings", "preferences-system"),
+    ("Terminal (Tahoe Glass)", "konsole", "utilities-terminal"),
+    ("Files (Finder)", "dolphin", "system-file-manager"),
+    ("Lock Screen", "loginctl lock-session", "system-lock-screen"),
+    ("Restart", "systemctl reboot", "system-reboot"),
+    ("Shut Down", "systemctl poweroff", "system-shutdown"),
+]
+
+
+class Spotlight(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Spotlight Search")
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setFixedWidth(640)
+
+        self.mode_tab = "all"
+        self.apps = load_apps()
+
+        self.root = QFrame(self)
+        self.root.setObjectName("GlassRoot")
+        ui.apply_shadow(self.root, blur=46, y=16, alpha=95)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 16, 16, 16)
+        outer.addWidget(self.root)
+
+        vl = QVBoxLayout(self.root)
+        vl.setContentsMargins(18, 16, 18, 16)
+        vl.setSpacing(10)
+
+        bar = QHBoxLayout()
+        bar.setSpacing(8)
+        icon_lbl = QLabel("󰍉")
+        icon_lbl.setStyleSheet("font-size: 20px; padding-left: 4px;")
+        self.query = QLineEdit()
+        self.query.setPlaceholderText("Spotlight Search  —  Apps, files, actions, math…")
+        self.query.setFont(ui.ui_font(12, ui.QFont.Weight.Normal))
+        self.query.setMinimumHeight(44)
+        self.query.textChanged.connect(self.refresh)
+        self.query.returnPressed.connect(self.activate_current)
+        bar.addWidget(icon_lbl)
+        bar.addWidget(self.query, 1)
+
+        self.tab_btns: dict[str, QPushButton] = {}
+        for key, label in [("all", "All"), ("apps", "Apps"), ("files", "Files"), ("actions", "Actions"), ("clip", "Clip")]:
+            b = QPushButton(label)
+            b.setObjectName("PillBtn")
+            b.setFixedHeight(34)
+            b.setStyleSheet("padding: 4px 11px; font-size: 11px;")
+            b.clicked.connect(lambda _=False, k=key: self.set_tab(k))
+            self.tab_btns[key] = b
+            bar.addWidget(b)
+        vl.addLayout(bar)
+
+        self.results = QListWidget()
+        self.results.setMaximumHeight(320)
+        self.results.itemActivated.connect(self.run_item)
+        vl.addWidget(self.results)
+
+        self.setStyleSheet(ui.base_qss(ui.load_state().get("mode", "light")))
+        self.set_tab("all")
+        self.center_upper()
+        self.query.setFocus()
+
+    def center_upper(self) -> None:
+        self.adjustSize()
+        screen = QGuiApplication.primaryScreen()
+        if screen:
+            geo = screen.availableGeometry()
+            self.move(geo.center().x() - self.width() // 2, geo.top() + int(geo.height() * 0.16))
+
+    def set_tab(self, key: str) -> None:
+        self.mode_tab = key
+        for k, b in self.tab_btns.items():
+            ui.set_prop(b, "active", "true" if k == key else "false")
+        self.refresh(self.query.text())
+
+    def refresh(self, text: str) -> None:
+        q = text.strip().lower()
+        self.results.clear()
+
+        if self.mode_tab == "all":
+            ans = safe_eval_math(text)
+            if ans is not None:
+                it = QListWidgetItem(f"=  {ans}    (Copy result)")
+                it.setData(Qt.ItemDataRole.UserRole, ("copy", ans))
+                self.results.addItem(it)
+
+        if self.mode_tab == "clip":
+            clip = ui.run_cmd(["wl-paste", "--no-newline"]) or "(Clipboard empty)"
+            it = QListWidgetItem(f"Clipboard:  {clip[:110]}")
+            it.setData(Qt.ItemDataRole.UserRole, ("copy", clip))
+            self.results.addItem(it)
+            return
+
+        if self.mode_tab in ("all", "actions"):
+            for name, cmd, ic in ACTIONS:
+                if not q or q in name.lower():
+                    it = QListWidgetItem(f"⚡  {name}")
+                    it.setIcon(QIcon.fromTheme(ic))
+                    it.setData(Qt.ItemDataRole.UserRole, ("cmd", cmd))
+                    self.results.addItem(it)
+
+        if self.mode_tab in ("all", "apps"):
+            count = 0
+            for name, cmd, ic in self.apps:
+                if not q or q in name.lower() or q in cmd.lower():
+                    it = QListWidgetItem(name)
+                    if ic:
+                        it.setIcon(QIcon.fromTheme(ic))
+                    it.setData(Qt.ItemDataRole.UserRole, ("cmd", cmd))
+                    self.results.addItem(it)
+                    count += 1
+                    if count >= 18:
+                        break
+
+        if self.mode_tab == "files" or (self.mode_tab == "all" and len(q) >= 2):
+            home = str(Path.home())
+            found = ui.run_cmd(["find", home, "-maxdepth", "3", "-not", "-path", "*/.*", "-iname", f"*{q}*"], timeout=1.5)
+            for p in found.splitlines()[:12]:
+                if p:
+                    it = QListWidgetItem(f"📄  {p.replace(home, '~')}")
+                    it.setData(Qt.ItemDataRole.UserRole, ("open", p))
+                    self.results.addItem(it)
+
+        if self.results.count() > 0:
+            self.results.setCurrentRow(0)
+
+    def activate_current(self) -> None:
+        item = self.results.currentItem()
+        if item:
+            self.run_item(item)
+
+    def run_item(self, item: QListWidgetItem) -> None:
+        data = item.data(Qt.ItemDataRole.UserRole)
+        if not data:
+            return
+        kind, val = data
+        if kind == "copy":
+            subprocess.run(["wl-copy"], input=str(val), text=True, check=False)
+        elif kind == "open":
+            subprocess.Popen(["xdg-open", str(val)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        elif kind == "cmd":
+            subprocess.Popen(shlex.split(str(val)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.close()
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.close()
+        elif event.key() == Qt.Key.Key_Down and self.query.hasFocus():
+            self.results.setCurrentRow(min(self.results.count() - 1, self.results.currentRow() + 1))
+        elif event.key() == Qt.Key.Key_Up and self.query.hasFocus():
+            self.results.setCurrentRow(max(0, self.results.currentRow() - 1))
+        super().keyPressEvent(event)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("Tahoe Spotlight")
+    w = Spotlight()
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
