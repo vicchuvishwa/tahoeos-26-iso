@@ -18,7 +18,14 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-# Detect pure software rendering (e.g., VirtualBox without 3D Acceleration)
+# Detect VirtualBox / hypervisor OR pure software rendering so we never crash KWin
+# with conflicting dual OpenGL shader hooks (better_blur_dx + shapecorners).
+VIRT_TYPE="$(systemd-detect-virt 2>/dev/null || echo none)"
+IS_VM=0
+case "${VIRT_TYPE}" in
+  oracle|vmware|qemu|kvm|virtualbox|bochs|microsoft|xen) IS_VM=1 ;;
+esac
+
 IS_SW_RENDER=0
 if command -v glxinfo >/dev/null 2>&1; then
   GL_INFO="$(glxinfo -B 2>/dev/null || true)"
@@ -52,32 +59,38 @@ if command -v kwriteconfig6 >/dev/null 2>&1; then
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto "false"
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.aurorae"
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__MacTahoe-Light"
-  kwriteconfig6 --file kwinrc --group Compositing --key LatencyPolicy "Low"
-  kwriteconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled true
-  kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false
-  kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled false
-  kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
+  kwriteconfig6 --file kwinrc --group Compositing --key LatencyPolicy "Medium"
   kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled true
   kwriteconfig6 --file kwinrc --group Plugins --key scaleEnabled true
   kwriteconfig6 --file kwinrc --group Plugins --key slideEnabled true
   kwriteconfig6 --file kwinrc --group Plugins --key translucencyEnabled true
 
-  if [[ "${IS_SW_RENDER}" -eq 1 ]]; then
-    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurStrength 5
-    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key NoiseStrength 0
-    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionStrength 0
-    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurCacheRateLimit 33
+  # NEVER enable better_blur_dx AND shapecorners together — both hook Plasma 6.8 drawWindow()
+  # and can crash KWin into a black screen, especially inside VirtualBox.
+  if [[ "${IS_VM}" -eq 1 || "${IS_SW_RENDER}" -eq 1 ]]; then
+    # Safe, fluid VM profile: native KWin blur + contrast (zero black-screen risk!)
+    kwriteconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
+    kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled true
+    kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 8
+    kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0
   else
-    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurStrength 11
+    # Bare-metal GPU profile: Better Blur DX (includes built-in CornerRadius + Liquid Glass refraction)
+    kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled true
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurStrength 10
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key NoiseStrength 1
-    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionStrength 18
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionStrength 16
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionEdgeSize 18
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionCornerRadius 22
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key RefractionRGBFringing 2
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key CornerRadius 22
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key Brightness 106
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key Contrast 102
-    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key Saturation 148
+    kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key Saturation 145
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key ForceContrastParams true
     kwriteconfig6 --file kwinrc --group Effect-better-blur-dx --key BlurCacheRateLimit 16
   fi
@@ -174,17 +187,23 @@ JS
 "${QDBUS}" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "${PLASMA_JS}" || true
 "${QDBUS}" org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
-"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect blur >/dev/null 2>&1 || true
-"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect contrast >/dev/null 2>&1 || true
-"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect better_blur_dx >/dev/null 2>&1 || true
-"${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin4_effect_shapecorners >/dev/null 2>&1 || true
+if [[ "${IS_VM}" -eq 1 || "${IS_SW_RENDER}" -eq 1 ]]; then
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect better_blur_dx >/dev/null 2>&1 || true
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners >/dev/null 2>&1 || true
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect blur >/dev/null 2>&1 || true
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect contrast >/dev/null 2>&1 || true
+else
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect blur >/dev/null 2>&1 || true
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect contrast >/dev/null 2>&1 || true
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners >/dev/null 2>&1 || true
+  "${QDBUS}" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect better_blur_dx >/dev/null 2>&1 || true
+fi
 
 if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
   plasma-apply-wallpaperimage /usr/share/wallpapers/MacTahoe-Light/contents/images/3840x2160.jpeg || true
 fi
 
-# Launch floating Tahoe desktop widgets (Weather + Quick Actions + Photo card)
-nohup /usr/local/bin/tahoe-widgets >/dev/null 2>&1 &
+# Note: tahoe-widgets is launched once via /etc/skel/.config/autostart/tahoe-widgets.desktop
 
 mkdir -p "$(dirname "${STAMP}")"
 date -u +"%Y-%m-%dT%H:%M:%SZ" > "${STAMP}"

@@ -68,6 +68,7 @@ file_permissions+=(
   ["/usr/local/bin/tahoe-shortcuts"]="0:0:755"
   ["/usr/local/bin/tahoe-about"]="0:0:755"
   ["/usr/local/bin/tahoe-folder-style"]="0:0:755"
+  ["/etc/skel/.config/plasma-workspace/env/tahoe.sh"]="0:0:755"
 )
 EOF
 
@@ -330,6 +331,7 @@ awk -F: 'BEGIN{OFS=":"} $1=="wheel"{
 mv "${AIROOTFS}/etc/group.tmp" "${AIROOTFS}/etc/group"
 
 # Pre-seed /home/tahoe from /etc/skel
+chmod +x "${AIROOTFS}/etc/skel/.config/plasma-workspace/env/tahoe.sh" || true
 mkdir -p "${AIROOTFS}/home/tahoe"
 cp -a "${AIROOTFS}/etc/skel/." "${AIROOTFS}/home/tahoe/"
 chown -R 1000:1000 "${AIROOTFS}/home/tahoe"

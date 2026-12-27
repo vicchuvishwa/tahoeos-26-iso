@@ -2,8 +2,7 @@
 Description=Generate TahoeOS UTF-8 locale before graphical login
 ConditionPathExists=!/run/tahoe-locale.done
 Before=sddm.service display-manager.service
-DefaultDependencies=no
-After=local-fs.target
+After=local-fs.target systemd-tmpfiles-setup.service
 
 [Service]
 Type=oneshot
