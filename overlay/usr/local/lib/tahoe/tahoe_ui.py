@@ -15,7 +15,7 @@ CONFIG_DIR = Path.home() / ".config" / "tahoe"
 STATE_FILE = CONFIG_DIR / "state.json"
 
 DEFAULT_STATE = {
-    "mode": "light",      # "light" or "dark"
+    "mode": "dark",       # "dark" (v2 Liquid Glass default) or "light"
     "tint": "default",    # default/blue, purple, red, orange, yellow, green, grey
     "focus": False,
     "airdrop": True,
@@ -61,21 +61,21 @@ def run_cmd(cmd: list[str], timeout: float = 2.5) -> str:
 
 
 def palette(mode: str | None = None) -> Dict[str, str]:
-    m = mode or load_state().get("mode", "light")
+    m = mode or load_state().get("mode", "dark")
     if m == "dark":
         return {
             "mode": "dark",
-            "glass_bg": "rgba(26, 30, 40, 178)",
-            "glass_card": "rgba(255, 255, 255, 24)",
+            "glass_bg": "rgba(18, 24, 38, 178)",
+            "glass_card": "rgba(255, 255, 255, 22)",
             "glass_card_hover": "rgba(255, 255, 255, 38)",
-            "glass_border": "rgba(255, 255, 255, 58)",
-            "glass_inner": "rgba(255, 255, 255, 28)",
+            "glass_border": "rgba(255, 255, 255, 76)",
+            "glass_inner": "rgba(255, 255, 255, 34)",
             "text": "#F5F7FF",
-            "text_muted": "rgba(235, 240, 255, 175)",
+            "text_muted": "rgba(235, 240, 255, 180)",
             "accent": "#0A84FF",
-            "accent_soft": "rgba(10, 132, 255, 220)",
+            "accent_soft": "rgba(10, 132, 255, 225)",
             "input_bg": "rgba(255, 255, 255, 22)",
-            "pill_off": "rgba(255, 255, 255, 30)",
+            "pill_off": "rgba(255, 255, 255, 28)",
             "pill_on": "#0A84FF",
             "pill_on_text": "#FFFFFF",
             "slider_track": "rgba(255, 255, 255, 42)",

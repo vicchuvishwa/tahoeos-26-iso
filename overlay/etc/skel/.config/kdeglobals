@@ -1,6 +1,6 @@
 [General]
-ColorScheme=MacTahoeLight
-Name=MacTahoeLight
+ColorScheme=MacTahoeDark
+Name=MacTahoeDark
 XftAntialias=true
 XftHintStyle=hintslight
 XftSubPixel=rgb
@@ -11,14 +11,14 @@ smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [Icons]
-Theme=MacTahoe
+Theme=MacTahoe-dark
 
 [KDE]
 AnimationDurationFactor=0.5
-LookAndFeelPackage=com.github.vinceliuice.MacTahoe-Light
+LookAndFeelPackage=com.github.vinceliuice.MacTahoe-Dark
 ShowDeleteCommand=false
 SingleClick=false
-widgetStyle=kvantum
+widgetStyle=kvantum-dark
 
 [WM]
 activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1

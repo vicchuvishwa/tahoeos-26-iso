@@ -188,8 +188,8 @@ for variant in Light Dark; do
     else
       sed -i \
         -e 's/^enabled=false$/enabled=true/' \
-        -e 's/^contrast=.*/contrast=0.18/' \
-        -e 's/^saturation=.*/saturation=1.4/' \
+        -e 's/^contrast=.*/contrast=0.22/' \
+        -e 's/^saturation=.*/saturation=1.55/' \
         "${P_RC}"
     fi
   fi
@@ -256,12 +256,12 @@ echo "==> Installing MacTahoe GTK theme (dark + light, blur variant) into airoot
 sed -i 's/setterm -cursor/true # setterm -cursor/g' "${SRC_CACHE}/MacTahoe-gtk-theme/libs/lib-core.sh"
 USER=root SUDO_USER=root HOME=/root "${SRC_CACHE}/MacTahoe-gtk-theme/install.sh" -d "${AIROOTFS}/usr/share/themes" -b --silent-mode
 
-# Populate Libadwaita / GTK-4.0 Light CSS directly into /etc/skel/.config/gtk-4.0/ so GTK4 apps match Light Liquid Glass
-if [[ -d "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0" ]]; then
+# Populate Libadwaita / GTK-4.0 Dark CSS directly into /etc/skel/.config/gtk-4.0/ so GTK4 apps match Dark Liquid Glass (v2 look)
+if [[ -d "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0" ]]; then
   mkdir -p "${AIROOTFS}/etc/skel/.config/gtk-4.0"
-  cp -rf "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/assets" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
-  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/gtk.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
-  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/gtk-dark.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -rf "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/assets" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk-dark.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
 fi
 
 # Install Safari-style MacTahoe Firefox theme into default user profile
@@ -287,8 +287,8 @@ user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("layers.acceleration.force-enabled", true);
 user_pref("svg.context-properties.content.enabled", true);
 user_pref("browser.tabs.inTitlebar", 1);
-user_pref("browser.theme.content-theme", 1);
-user_pref("browser.theme.toolbar-theme", 1);
+user_pref("browser.theme.content-theme", 0);
+user_pref("browser.theme.toolbar-theme", 0);
 user_pref("font.name.sans-serif.x-western", "Inter");
 user_pref("font.name.monospace.x-western", "JetBrainsMono Nerd Font");
 user_pref("browser.uidensity", 1);

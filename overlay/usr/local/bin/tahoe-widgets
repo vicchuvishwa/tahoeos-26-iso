@@ -55,9 +55,9 @@ class DesktopWidgets(QWidget):
         self.weather_card = QFrame()
         self.weather_card.setObjectName("GlassCard")
         self.weather_card.setStyleSheet(
-            "QFrame#GlassCard { background-color: rgba(45, 118, 185, 138); "
-            "border: 1.5px solid rgba(255, 255, 255, 155); border-radius: 22px; }"
-            "QLabel { color: #FFFFFF; }"
+            "QFrame#GlassCard { background-color: rgba(18, 42, 78, 165); "
+            "border: 1.5px solid rgba(255, 255, 255, 88); border-radius: 22px; }"
+            "QLabel { color: #F5F8FF; }"
         )
         wl = QVBoxLayout(self.weather_card)
         wl.setContentsMargins(16, 14, 16, 14)
@@ -104,15 +104,15 @@ class DesktopWidgets(QWidget):
         qa_card.setObjectName("GlassCard")
         qa_card.setFixedSize(159, 150)
         qa_card.setStyleSheet(
-            "QFrame#GlassCard { background-color: rgba(255, 255, 255, 215); "
-            "border: 1.5px solid rgba(255, 255, 255, 240); border-radius: 22px; }"
-            "QPushButton { background: transparent; border: none; color: #0F172A; font-size: 20px; border-radius: 14px; }"
-            "QPushButton:hover { background: rgba(0, 122, 255, 32); }"
+            "QFrame#GlassCard { background-color: rgba(20, 28, 44, 172); "
+            "border: 1.5px solid rgba(255, 255, 255, 82); border-radius: 22px; }"
+            "QPushButton { background: transparent; border: none; color: #F1F5F9; font-size: 20px; border-radius: 14px; }"
+            "QPushButton:hover { background: rgba(10, 132, 255, 70); }"
         )
         ql = QVBoxLayout(qa_card)
         ql.setContentsMargins(12, 12, 12, 12)
         title_qa = QLabel("Quick Actions")
-        title_qa.setStyleSheet("color: #334155; font-size: 11px; font-weight: 600;")
+        title_qa.setStyleSheet("color: rgba(226,232,240,210); font-size: 11px; font-weight: 600;")
         ql.addWidget(title_qa)
         r1 = QHBoxLayout()
         for sym, tip, cmd in [
@@ -142,15 +142,15 @@ class DesktopWidgets(QWidget):
         photo_card.setObjectName("GlassCard")
         photo_card.setFixedSize(159, 150)
         photo_card.setStyleSheet(
-            "QFrame#GlassCard { background-color: rgba(255, 255, 255, 110); "
-            "border: 1.5px solid rgba(255, 255, 255, 185); border-radius: 22px; }"
+            "QFrame#GlassCard { background-color: rgba(20, 28, 44, 150); "
+            "border: 1.5px solid rgba(255, 255, 255, 82); border-radius: 22px; }"
         )
         pl = QVBoxLayout(photo_card)
         pl.setContentsMargins(6, 6, 6, 6)
         pic = QLabel()
         pic.setAlignment(Qt.AlignmentFlag.AlignCenter)
         pic.setStyleSheet("border-radius: 17px;")
-        wall = Path("/usr/share/wallpapers/MacTahoe-Light/contents/images/3840x2160.jpeg")
+        wall = Path("/usr/share/wallpapers/MacTahoe-Dark/contents/images/3840x2160.jpeg")
         if wall.exists():
             pm = QPixmap(str(wall)).scaled(147, 138, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
             pic.setPixmap(pm)

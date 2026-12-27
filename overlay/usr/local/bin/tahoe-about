@@ -53,7 +53,7 @@ class AboutApp(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("About TahoeOS 26")
-        self.setFixedSize(460, 560)
+        self.setFixedSize(460, 620)
 
         root = QFrame()
         root.setObjectName("GlassRoot")
@@ -134,12 +134,44 @@ class AboutApp(QWidget):
             tr.addWidget(b)
         vl.addLayout(tr)
 
+        # Glass Engine selector (Safe VM Blur vs Full GPU Liquid Glass Refraction)
+        eng_lbl = QLabel("Liquid Glass Engine")
+        eng_lbl.setFont(ui.ui_font(10, ui.QFont.Weight.DemiBold))
+        vl.addWidget(eng_lbl)
+        er = QHBoxLayout()
+        safe_btn = QPushButton("Safe Glass (VM)")
+        safe_btn.setObjectName("PillBtn")
+        safe_btn.clicked.connect(lambda: self.set_glass_engine(False))
+        full_btn = QPushButton("Full Refraction (GPU)")
+        full_btn.setObjectName("PillBtn")
+        full_btn.clicked.connect(lambda: self.set_glass_engine(True))
+        er.addWidget(safe_btn)
+        er.addWidget(full_btn)
+        vl.addLayout(er)
+
         open_set = QPushButton("Open Full System Settings…")
         open_set.setObjectName("PillBtn")
         open_set.clicked.connect(lambda: subprocess.Popen(["systemsettings"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
         vl.addWidget(open_set)
 
         self.refresh_theme()
+
+    def set_glass_engine(self, full: bool) -> None:
+        if full:
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "blurEnabled", "false"])
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "contrastEnabled", "false"])
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "kwin4_effect_shapecornersEnabled", "false"])
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "better_blur_dxEnabled", "true"])
+            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.unloadEffect", "blur"])
+            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.loadEffect", "better_blur_dx"])
+        else:
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "better_blur_dxEnabled", "false"])
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "kwin4_effect_shapecornersEnabled", "false"])
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "blurEnabled", "true"])
+            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "contrastEnabled", "true"])
+            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.unloadEffect", "better_blur_dx"])
+            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.loadEffect", "blur"])
+        ui.run_cmd(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"])
 
     def set_mode(self, mode: str) -> None:
         ui.run_cmd(["/usr/local/bin/tahoe-appearance-mode", mode], timeout=6.0)

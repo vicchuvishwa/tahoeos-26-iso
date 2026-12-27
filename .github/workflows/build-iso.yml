@@ -72,12 +72,12 @@ jobs:
           fi
           ls -lh ../release_assets/
 
-      - name: Publish GitHub Release v4.0
+      - name: Publish GitHub Release v5.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete "v4.0" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
-          gh release create "v4.0" release_assets/* \
+          gh release delete "v5.0" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          gh release create "v5.0" release_assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "TahoeOS 26 v4.0 (Fixed VirtualBox Black Screen & Cursor)" \
-            --notes "Fixes the VirtualBox black screen and disappearing cursor: removes dual KWin drawWindow() hook conflict (better_blur_dx + shapecorners), moves QT_QPA_PLATFORMTHEME out of global /etc/environment into Plasma session env, adds KWIN_FORCE_SW_CURSOR/KWIN_DRM_NO_AMS on VMs, removes duplicate tahoe-widgets launch, and configures safe native KWin blur+contrast on VMs (keeping Better Blur DX compiled for bare-metal GPUs)."
+            --title "TahoeOS 26 v5.0 (v2 Dark Liquid Glass + Control Center + VM Fix)" \
+            --notes "Restores the sleek v2 Dark Liquid Glass look with upgraded glass contrast/blur, adds native MacBook-style Control Center, Spotlight, Desktop Widgets, Journal, Shortcuts, About & Tint Studio (with Safe VM / Full GPU Glass switcher), Folder Customizer, zsh+Starship Konsole, Safari Firefox, and fixes the VirtualBox black screen and disappearing cursor."
