@@ -6,6 +6,7 @@ ShowStatusBar=true
 Tab Width=4
 
 [KTextEditor Renderer]
+Color Theme=Breeze Light
 Font=JetBrainsMono Nerd Font,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [KTextEditor View]

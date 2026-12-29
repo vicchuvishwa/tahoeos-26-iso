@@ -72,12 +72,12 @@ jobs:
           fi
           ls -lh ../release_assets/
 
-      - name: Publish GitHub Release v5.0
+      - name: Publish GitHub Release v6.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete "v5.0" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
-          gh release create "v5.0" release_assets/* \
+          gh release delete "v6.0" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          gh release create "v6.0" release_assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "TahoeOS 26 v5.0 (v2 Dark Liquid Glass + Control Center + VM Fix)" \
-            --notes "Restores the sleek v2 Dark Liquid Glass look with upgraded glass contrast/blur, adds native MacBook-style Control Center, Spotlight, Desktop Widgets, Journal, Shortcuts, About & Tint Studio (with Safe VM / Full GPU Glass switcher), Folder Customizer, zsh+Starship Konsole, Safari Firefox, and fixes the VirtualBox black screen and disappearing cursor."
+            --title "TahoeOS 26 v6.0 (Exact Liquid Glass + VirtualBox Smooth Edition)" \
+            --notes "Light/Azure Liquid Glass satin wave desktop matching macOS Tahoe 26, floating Weather/AI/Photo widgets, transparent floating Control Center with customization drawer, Spotlight, Live Activities, Game Overlay, Journal, Shortcuts, About & Liquid Glass Studio, Folder Customizer, Safari Firefox, zsh+Starship Konsole, fast zstd squashfs compression, zram swap, and Oracle VirtualBox 7.2 VMSVGA smoothness & black-screen/cursor fixes."

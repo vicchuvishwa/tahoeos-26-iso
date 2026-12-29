@@ -14,6 +14,6 @@ docker run --rm --privileged `
     -v "${Root}:/src:rw" `
     -w /src `
     archlinux:latest `
-    bash -c "chmod +x /src/build.sh /src/overlay/usr/local/bin/tahoe-first-run.sh && ./build.sh"
+    bash -c "chmod +x /src/build.sh /src/overlay/usr/local/bin/tahoe-* && ./build.sh"
 
 Write-Host "==> Done. Check $OutDir for your bootable .iso file." -ForegroundColor Green

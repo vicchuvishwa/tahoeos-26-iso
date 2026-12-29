@@ -1,4 +1,4 @@
-# Verified official Arch Linux packages for TahoeOS 26 v3 (Light Liquid Glass + Full App Suite)
+# Verified official Arch Linux packages for TahoeOS 26 v6.0 (Light/Azure Liquid Glass + VirtualBox Smooth Edition)
 plasma-desktop
 plasma-workspace
 plasma-integration
@@ -89,6 +89,10 @@ rsync
 sudo
 archinstall
 virtualbox-guest-utils
+xf86-video-vmware
+zram-generator
+xdotool
+wmctrl
 mesa
 mesa-utils
 vulkan-swrast

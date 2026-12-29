@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""TahoeOS 26 About & Appearance Studio — About This Mac + live Light/Dark & Icon Tint controls."""
+"""TahoeOS 26 About & Liquid Glass Studio — specs, Light/Dark theme, Icon Tinting (Image 1) & Smooth VM mode."""
 from __future__ import annotations
 
 import platform
-import subprocess
 import sys
 
 sys.path.insert(0, "/usr/local/lib/tahoe")
@@ -14,7 +13,8 @@ try:
 except Exception:
     psutil = None
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtGui import QColor, QFont, QPainter
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -29,31 +29,45 @@ from PyQt6.QtWidgets import (
 def get_specs() -> list[tuple[str, str]]:
     cpu = "Unknown"
     try:
-        for line in open("/proc/cpuinfo", encoding="utf-8", errors="ignore"):
-            if "model name" in line:
-                cpu = line.split(":", 1)[1].strip()
-                break
+        with open("/proc/cpuinfo", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if "model name" in line:
+                    cpu = line.split(":", 1)[1].strip()
+                    break
     except Exception:
         pass
     ram = f"{round(psutil.virtual_memory().total / (1024**3), 1)} GB" if psutil else "Unknown"
     disk = f"{round(psutil.disk_usage('/').total / (1024**3), 1)} GB" if psutil else "Unknown"
-    gpu = ui.run_cmd(["sh", "-c", "glxinfo -B 2>/dev/null | grep 'Device:' | cut -d: -f2-"]) or "Unknown"
-    accel = "Hardware 3D Active" if "llvmpipe" not in gpu.lower() and "softpipe" not in gpu.lower() else "Software Render (enable 3D Accel in VirtualBox)"
+    gpu = ui.run_cmd(["sh", "-c", "glxinfo -B 2>/dev/null | grep 'Device:' | cut -d: -f2-"]) or "Virtual / Unknown"
+    low_gpu = gpu.lower()
+    accel = "Software Render" if ("llvmpipe" in low_gpu or "softpipe" in low_gpu) else "Hardware 3D"
     return [
-        ("Chip / CPU", cpu[:44]),
+        ("Chip / CPU", cpu[:42]),
         ("Memory", ram),
         ("Storage", disk),
-        ("Graphics", f"{gpu.strip()[:30]} ({accel})"),
+        ("Graphics", f"{gpu.strip()[:26]} ({accel})"),
         ("Kernel", platform.release()),
         ("OS", "TahoeOS 26 (Arch Linux · Plasma 6)"),
     ]
+
+
+class TahoeEmblem(QWidget):
+    def __init__(self, size: int = 62, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(size, size)
+
+    def paintEvent(self, e) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        ui.draw_glyph(p, "tahoe_logo", QRectF(2, 2, self.width() - 4, self.height() - 4), QColor("#FFFFFF"), stroke=2.0)
+        p.end()
 
 
 class AboutApp(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("About TahoeOS 26")
-        self.setFixedSize(460, 620)
+        self.setFixedSize(490, 668)
 
         root = QFrame()
         root.setObjectName("GlassRoot")
@@ -62,20 +76,21 @@ class AboutApp(QWidget):
         outer.addWidget(root)
 
         vl = QVBoxLayout(root)
-        vl.setContentsMargins(24, 24, 24, 20)
-        vl.setSpacing(12)
+        vl.setContentsMargins(24, 22, 24, 20)
+        vl.setSpacing(11)
 
-        logo = QLabel("󰀵")
-        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        logo.setStyleSheet("font-size: 52px;")
-        vl.addWidget(logo)
+        em_row = QHBoxLayout()
+        em_row.addStretch(1)
+        em_row.addWidget(TahoeEmblem(64))
+        em_row.addStretch(1)
+        vl.addLayout(em_row)
 
         title = QLabel("TahoeOS 26")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setFont(ui.ui_font(20, ui.QFont.Weight.Bold))
-        sub = QLabel("Liquid Glass Edition")
+        title.setFont(ui.ui_font(20, QFont.Weight.Bold))
+        sub = QLabel("Liquid Glass Edition  ·  Light Azure & Dark Glass")
         sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        sub.setStyleSheet("opacity: 0.72; font-size: 12px;")
+        sub.setStyleSheet("opacity: 0.74; font-size: 11.5px;")
         vl.addWidget(title)
         vl.addWidget(sub)
 
@@ -88,7 +103,7 @@ class AboutApp(QWidget):
             row = QHBoxLayout()
             kl = QLabel(k)
             kl.setStyleSheet("font-weight: 600; opacity: 0.78;")
-            kl.setFixedWidth(90)
+            kl.setFixedWidth(88)
             vlbl = QLabel(v)
             vlbl.setWordWrap(True)
             row.addWidget(kl)
@@ -96,29 +111,47 @@ class AboutApp(QWidget):
             sl.addLayout(row)
         vl.addWidget(specs_card)
 
-        # Appearance Mode
-        mode_lbl = QLabel("Glass Appearance")
-        mode_lbl.setFont(ui.ui_font(10, ui.QFont.Weight.DemiBold))
+        # Theme Switcher (Light Azure default matching Image 2 / Dark)
+        mode_lbl = QLabel("Appearance")
+        mode_lbl.setFont(ui.ui_font(10, QFont.Weight.DemiBold))
         vl.addWidget(mode_lbl)
         mr = QHBoxLayout()
-        self.light_btn = QPushButton("Light Liquid Glass")
+        self.light_btn = QPushButton("Light Azure")
         self.light_btn.setObjectName("PillBtn")
         self.light_btn.clicked.connect(lambda: self.set_mode("light"))
-        self.dark_btn = QPushButton("Dark Liquid Glass")
+        self.dark_btn = QPushButton("Dark Glass")
         self.dark_btn.setObjectName("PillBtn")
         self.dark_btn.clicked.connect(lambda: self.set_mode("dark"))
         mr.addWidget(self.light_btn)
         mr.addWidget(self.dark_btn)
         vl.addLayout(mr)
 
-        # Icon Tint Picker
+        # Live Icon Tinting Switcher matching Image 1 ("Default", "Dark", "Clear", "Blue Tinted")
         tint_lbl = QLabel("Icon Tinting")
-        tint_lbl.setFont(ui.ui_font(10, ui.QFont.Weight.DemiBold))
+        tint_lbl.setFont(ui.ui_font(10, QFont.Weight.DemiBold))
         vl.addWidget(tint_lbl)
-        tr = QHBoxLayout()
-        tr.setSpacing(8)
+        self.tint_style_btns: dict[str, QPushButton] = {}
+        tsr = QHBoxLayout()
+        tsr.setSpacing(6)
+        for key, label in [
+            ("default", "Default"),
+            ("dark", "Dark"),
+            ("clear", "Clear"),
+            ("blue", "Blue Tinted"),
+        ]:
+            b = QPushButton(label)
+            b.setObjectName("PillBtn")
+            b.setStyleSheet("padding: 6px 10px; font-size: 11px;")
+            b.clicked.connect(lambda _=False, t=key: self.set_icon_tint(t))
+            self.tint_style_btns[key] = b
+            tsr.addWidget(b)
+        vl.addLayout(tsr)
+
+        # Accent swatch dots
+        sw_row = QHBoxLayout()
+        sw_row.setSpacing(8)
         for tint, hex_c in [
-            ("default", "#0A84FF"),
+            ("blue", "#007AFF"),
             ("purple", "#AF52DE"),
             ("red", "#FF3B30"),
             ("orange", "#FF9500"),
@@ -127,61 +160,70 @@ class AboutApp(QWidget):
             ("grey", "#8E8E93"),
         ]:
             b = QPushButton()
-            b.setFixedSize(30, 30)
-            b.setToolTip(tint.title())
-            b.setStyleSheet(f"background-color: {hex_c}; border-radius: 15px; border: 2px solid rgba(255,255,255,200);")
-            b.clicked.connect(lambda _=False, t=tint: ui.run_cmd(["/usr/local/bin/tahoe-appearance-mode", "tint", t], timeout=4.0))
-            tr.addWidget(b)
-        vl.addLayout(tr)
+            b.setFixedSize(28, 28)
+            b.setToolTip(f"Accent: {tint.title()}")
+            b.setStyleSheet(f"background-color: {hex_c}; border-radius: 14px; border: 2px solid rgba(255,255,255,215);")
+            b.clicked.connect(lambda _=False, t=tint, hx=hex_c: self.set_accent_tint(t, hx))
+            sw_row.addWidget(b)
+        sw_row.addStretch(1)
+        vl.addLayout(sw_row)
 
-        # Glass Engine selector (Safe VM Blur vs Full GPU Liquid Glass Refraction)
-        eng_lbl = QLabel("Liquid Glass Engine")
-        eng_lbl.setFont(ui.ui_font(10, ui.QFont.Weight.DemiBold))
+        # Performance Mode Switcher (Smooth VM vs Full GPU Glass)
+        eng_lbl = QLabel("Glass Performance Mode")
+        eng_lbl.setFont(ui.ui_font(10, QFont.Weight.DemiBold))
         vl.addWidget(eng_lbl)
         er = QHBoxLayout()
-        safe_btn = QPushButton("Safe Glass (VM)")
-        safe_btn.setObjectName("PillBtn")
-        safe_btn.clicked.connect(lambda: self.set_glass_engine(False))
-        full_btn = QPushButton("Full Refraction (GPU)")
-        full_btn.setObjectName("PillBtn")
-        full_btn.clicked.connect(lambda: self.set_glass_engine(True))
-        er.addWidget(safe_btn)
-        er.addWidget(full_btn)
+        self.smooth_btn = QPushButton("Smooth VM")
+        self.smooth_btn.setObjectName("PillBtn")
+        self.smooth_btn.clicked.connect(lambda: self.set_glass_mode("smooth_vm"))
+        self.full_btn = QPushButton("Full GPU Glass")
+        self.full_btn.setObjectName("PillBtn")
+        self.full_btn.clicked.connect(lambda: self.set_glass_mode("full_gpu"))
+        er.addWidget(self.smooth_btn)
+        er.addWidget(self.full_btn)
         vl.addLayout(er)
 
-        open_set = QPushButton("Open Full System Settings…")
+        open_set = QPushButton("Open System Settings…")
         open_set.setObjectName("PillBtn")
-        open_set.clicked.connect(lambda: subprocess.Popen(["systemsettings"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+        open_set.clicked.connect(lambda: ui.launch_detached(["systemsettings"]))
         vl.addWidget(open_set)
 
         self.refresh_theme()
 
-    def set_glass_engine(self, full: bool) -> None:
-        if full:
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "blurEnabled", "false"])
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "contrastEnabled", "false"])
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "kwin4_effect_shapecornersEnabled", "false"])
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "better_blur_dxEnabled", "true"])
-            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.unloadEffect", "blur"])
-            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.loadEffect", "better_blur_dx"])
-        else:
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "better_blur_dxEnabled", "false"])
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "kwin4_effect_shapecornersEnabled", "false"])
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "blurEnabled", "true"])
-            ui.run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "contrastEnabled", "true"])
-            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.unloadEffect", "better_blur_dx"])
-            ui.run_cmd(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.loadEffect", "blur"])
-        ui.run_cmd(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"])
+    def set_icon_tint(self, tint: str) -> None:
+        ui.save_state({"icon_tint": tint, "tint": tint})
+        ui.run_cmd_async(["/usr/local/bin/tahoe-appearance-mode", "tint", tint], timeout=4.0)
+        self.refresh_theme()
+
+    def set_accent_tint(self, tint: str, hex_c: str) -> None:
+        ui.save_state({"icon_tint": tint, "tint": tint, "accent": hex_c})
+        ui.run_cmd_async(["/usr/local/bin/tahoe-appearance-mode", "tint", tint], timeout=4.0)
+        self.refresh_theme()
+
+    def set_glass_mode(self, glass_mode: str) -> None:
+        normalized = "full_gpu" if glass_mode == "full_gpu" else "smooth_vm"
+        ui.save_state({"glass_mode": normalized})
+        ui.run_cmd_async(["/usr/local/bin/tahoe-appearance-mode", "glass", normalized], timeout=6.0)
+        self.refresh_theme()
 
     def set_mode(self, mode: str) -> None:
-        ui.run_cmd(["/usr/local/bin/tahoe-appearance-mode", mode], timeout=6.0)
+        ui.save_state({"theme": mode, "mode": mode})
+        ui.clear_surface_cache()
+        ui.run_cmd_async(["/usr/local/bin/tahoe-appearance-mode", mode], timeout=6.0)
         self.refresh_theme()
 
     def refresh_theme(self) -> None:
-        mode = ui.load_state().get("mode", "light")
+        st = ui.load_state()
+        mode = ui.current_mode(st.get("theme"))
+        tint = str(st.get("icon_tint", "default"))
+        gmode = str(st.get("glass_mode", "smooth_vm"))
         self.setStyleSheet(ui.base_qss(mode))
         ui.set_prop(self.light_btn, "active", "true" if mode == "light" else "false")
         ui.set_prop(self.dark_btn, "active", "true" if mode == "dark" else "false")
+        for k, b in self.tint_style_btns.items():
+            ui.set_prop(b, "active", "true" if k == tint else "false")
+        ui.set_prop(self.smooth_btn, "active", "true" if gmode != "full_gpu" else "false")
+        ui.set_prop(self.full_btn, "active", "true" if gmode == "full_gpu" else "false")
 
 
 def main() -> int:

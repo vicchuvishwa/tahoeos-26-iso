@@ -1,7 +1,25 @@
 {
-  "mode": "dark",
+  "theme": "light",
+  "mode": "light",
+  "icon_tint": "default",
   "tint": "default",
+  "glass_mode": "smooth_vm",
+  "accent": "#007AFF",
+  "dock_size": 58,
   "focus": false,
   "airdrop": true,
-  "city": "San Francisco"
+  "city": "San Francisco",
+  "widget_photo": "/usr/share/tahoe-assets/tahoe-photo-mountain.png",
+  "control_center_edit": false,
+  "control_center_layout": {
+    "rows": [
+      ["wifi", "media"],
+      ["bluetooth", "airdrop"],
+      ["focus", "stage_manager", "mirroring"],
+      ["display"],
+      ["sound"],
+      ["theme", "calculator", "timer", "screenshot"]
+    ],
+    "edit_mode": false
+  }
 }

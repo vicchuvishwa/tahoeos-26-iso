@@ -6,19 +6,21 @@ A complete, reproducible **Archiso** build project that produces a bootable `x86
 
 ## What's Included
 
-- **Base OS:** Arch Linux (`releng` Archiso base, UEFI + BIOS bootable)
+- **Base OS:** Arch Linux (`releng` Archiso base, UEFI + BIOS bootable, fast `zstd` squashfs)
 - **Desktop:** KDE Plasma 6 (Wayland) with SDDM auto-login (`tahoe` / password `tahoe`)
-- **Visual Stack (cloned from GitHub at build time):**
-  - `vinceliuice/MacTahoe-kde` (Plasma style, color schemes, Aurorae window decorations, Kvantum `MacTahoeDark`, 4K wallpapers, SDDM `MacTahoe-Dark`)
-  - `vinceliuice/MacTahoe-icon-theme` (icons + `MacTahoe-cursors` / `MacTahoe-dark-cursors`)
-  - `vinceliuice/MacTahoe-gtk-theme` (matching GTK3/GTK4/Libadwaita theme with blur support)
-- **macOS Tahoe UX:**
-  - Left-side traffic-light window controls (`XIA`)
-  - KWin Blur, Contrast, and Magic Lamp minimize animation
-  - Top global menu bar (`kickoff` + `appmenu` + spacer + system tray + clock + Milou Spotlight)
-  - Centered, floating bottom dock with `icontasks` and `dodgewindows` auto-hide
-  - Centered Spotlight-style KRunner and Inter + Noto fonts
-  - TahoeOS 26 `/etc/os-release`, boot menu labels, and `fastfetch` branding
+- **Visual Stack (custom Tahoe 26 assets + upstream GitHub themes):**
+  - Pre-generated high-res **Tahoe 26 Light/Azure & Dark satin wave** wallpapers (`3840x2160` + `1920x1080` fast VM variant), alpine mountain photo widget asset, emblems, and glossy glass icon/folder SVGs in `/usr/share/tahoe-assets/`
+  - `vinceliuice/MacTahoe-kde` (Plasma style, color schemes, Aurorae window decorations, Kvantum `MacTahoeLight` / `MacTahoeDark`, SDDM 6.0 theme with Tahoe wave background)
+  - `vinceliuice/MacTahoe-icon-theme` (icons + tint variants + `MacTahoe-cursors` / `MacTahoe-dark-cursors`)
+  - `vinceliuice/MacTahoe-gtk-theme` (matching Light/Dark GTK3/GTK4/Libadwaita theme with blur support + Safari-style Firefox theme)
+- **macOS Tahoe 26 UX & Shell Suite:**
+  - Left-side traffic-light window controls (`XIA`), crisp Inter + JetBrains Mono Nerd Font typography, `AnimationDurationFactor=0.45`
+  - Slim translucent top menu bar (Tahoe emblem + global app menu + user switcher, Live Activities, tray, Spotlight, Control Center, 12h clock)
+  - Centered floating capsule bottom dock (`dodgewindows` — visible at boot) with Downloads stack & Trash
+  - Floating Weather (58° San Francisco), AI Quick Actions & Mountain Photo desktop widgets (`tahoe-widgets`)
+  - Floating translucent Control Center (`tahoe-control-center`) with customization drawer, Spotlight (`tahoe-spotlight`), Live Activities (`tahoe-live-activity`), Game Overlay (`tahoe-game-overlay`), Folder Customizer (`tahoe-folder-style`), Journal (`tahoe-journal`), Shortcuts (`tahoe-shortcuts`), and About & Liquid Glass Studio (`tahoe-about`)
+  - VirtualBox 7.2 VMSVGA smoothness & reliability guards (`tahoe-perf-tune`, `zram-generator`, `xf86-video-vmware`, `KWIN_FORCE_SW_CURSOR=1`, disabled `baloo` indexing & `*-wait-online.service` delays)
+  - TahoeOS 26 `/etc/os-release`, boot menu labels, and `zsh` + Starship + `fastfetch` branding
 
 ## How to Build the `.iso` File
 

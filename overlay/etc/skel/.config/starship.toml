@@ -1,24 +1,24 @@
-# TahoeOS 26 Starship Prompt (clean macOS-style minimal prompt)
+# TahoeOS 26 Starship Prompt (Light/Azure Liquid Glass accent palette)
 format = "$username$directory$git_branch$git_status$character"
 add_newline = false
 
 [username]
 show_always = false
-style_user = "bold blue"
+style_user = "bold #0052D4"
 format = "[$user]($style) "
 
 [directory]
-style = "bold cyan"
+style = "bold #007AFF"
 truncation_length = 3
 truncation_symbol = "…/"
 
 [git_branch]
 symbol = " "
-style = "bold purple"
+style = "bold #2D91CA"
 
 [git_status]
-style = "yellow"
+style = "#D97706"
 
 [character]
-success_symbol = "[❯](bold blue)"
-error_symbol = "[❯](bold red)"
+success_symbol = "[❯](bold #007AFF)"
+error_symbol = "[❯](bold #EF4444)"

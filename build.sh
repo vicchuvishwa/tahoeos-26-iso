@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# TahoeOS 26 v2 (macOS Tahoe 26–styled Arch Linux / KDE Plasma 6) ISO builder
-# Includes compiled Better Blur DX (Liquid Glass refraction) + KDE-Rounded-Corners (squircle + specular rim),
-# fixed Kvantum directory layout & translucency, Fontconfig + Inter/JetBrains Mono typography,
-# locale setup, VirtualBox guest utilities, and adaptive VM performance tuning.
+# TahoeOS 26 v6.0 (macOS Tahoe 26 Light/Azure Liquid Glass — Arch Linux / KDE Plasma 6) ISO builder
+# Includes pre-generated Tahoe 26 satin wave assets, compiled Better Blur DX (for bare-metal GPUs)
+# + KDE-Rounded-Corners, fixed Kvantum translucency, Fontconfig + Inter/JetBrains Mono typography,
+# zstd squashfs for fast VirtualBox live responsiveness, zram tuning, and adaptive VM performance guards.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK_DIR="${WORK_DIR:-/tmp/tahoe-archiso-work}"
@@ -45,11 +45,11 @@ sed -i \
   -e "s/^iso_version=.*/iso_version=\"${BUILD_DATE}\"/" \
   "${PROFILE_DIR}/profiledef.sh"
 
-# Compact xz compression for smaller, faster-downloading VirtualBox ISO
+# Fast zstd compression for quick CI builds and blazing-fast VirtualBox live decompression
 if grep -q '^airootfs_image_tool_options=' "${PROFILE_DIR}/profiledef.sh"; then
-  sed -i "s/^airootfs_image_tool_options=.*/airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-b' '1M' '-Xdict-size' '1M')/" "${PROFILE_DIR}/profiledef.sh"
+  sed -i "s/^airootfs_image_tool_options=.*/airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '6' '-b' '1M')/" "${PROFILE_DIR}/profiledef.sh"
 else
-  echo "airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-b' '1M' '-Xdict-size' '1M')" >> "${PROFILE_DIR}/profiledef.sh"
+  echo "airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '6' '-b' '1M')" >> "${PROFILE_DIR}/profiledef.sh"
 fi
 
 cat >> "${PROFILE_DIR}/profiledef.sh" <<'EOF'
@@ -59,18 +59,16 @@ file_permissions+=(
   ["/etc/sudoers.d/tahoe"]="0:0:440"
   ["/etc/shadow"]="0:0:400"
   ["/etc/gshadow"]="0:0:400"
-  ["/usr/local/bin/tahoe-first-run.sh"]="0:0:755"
-  ["/usr/local/bin/tahoe-appearance-mode"]="0:0:755"
-  ["/usr/local/bin/tahoe-control-center"]="0:0:755"
-  ["/usr/local/bin/tahoe-spotlight"]="0:0:755"
-  ["/usr/local/bin/tahoe-widgets"]="0:0:755"
-  ["/usr/local/bin/tahoe-journal"]="0:0:755"
-  ["/usr/local/bin/tahoe-shortcuts"]="0:0:755"
-  ["/usr/local/bin/tahoe-about"]="0:0:755"
-  ["/usr/local/bin/tahoe-folder-style"]="0:0:755"
   ["/etc/skel/.config/plasma-workspace/env/tahoe.sh"]="0:0:755"
-)
 EOF
+
+# Dynamically register all Tahoe CLI/GUI scripts so new tools (live-activity, game-overlay, perf-tune, etc.) always stay executable
+for script_path in "${ROOT_DIR}/overlay/usr/local/bin/tahoe-"*; do
+  [[ -f "${script_path}" ]] || continue
+  script_name="$(basename "${script_path}")"
+  echo "  [\"/usr/local/bin/${script_name}\"]=\"0:0:755\"" >> "${PROFILE_DIR}/profiledef.sh"
+done
+echo ")" >> "${PROFILE_DIR}/profiledef.sh"
 
 echo "==> Merging verified TahoeOS 26 v2 packages and trimming unused releng bloat..."
 cat "${ROOT_DIR}/packages.x86_64.extra" >> "${PROFILE_DIR}/packages.x86_64"
@@ -79,8 +77,15 @@ sed -i -E '/^(virtualbox-guest-utils-nox|grml-zsh-config|clonezilla|cloud-init|b
 awk 'NF && $1 !~ /^#/ && !seen[$0]++' "${PROFILE_DIR}/packages.x86_64" > "${PROFILE_DIR}/packages.x86_64.tmp"
 mv "${PROFILE_DIR}/packages.x86_64.tmp" "${PROFILE_DIR}/packages.x86_64"
 
-echo "==> Copying TahoeOS v2 overlay files into airootfs..."
+echo "==> Copying TahoeOS v6.0 overlay files into airootfs..."
 cp -a "${ROOT_DIR}/overlay/." "${AIROOTFS}/"
+if [[ -d "${AIROOTFS}/usr/share/tahoe-assets" ]]; then
+  chmod -R a+rX "${AIROOTFS}/usr/share/tahoe-assets"
+fi
+chmod 755 "${AIROOTFS}/usr/local/bin/tahoe-"* 2>/dev/null || true
+if [[ -d "${AIROOTFS}/usr/local/lib/tahoe" ]]; then
+  chmod -R a+rX "${AIROOTFS}/usr/local/lib/tahoe"
+fi
 
 clone_or_pull() {
   local repo_url="$1"
@@ -231,12 +236,22 @@ for variant in Light Dark; do
     sed -i 's/"X-KDE-PluginInfo-blur":[[:space:]]*false/"X-KDE-PluginInfo-blur": true/g' "${a_dir}/metadata.json"
   done
 
-  # SDDM 6.0 login theme
+  # SDDM 6.0 login theme (with TahoeOS 26 satin wave backgrounds so login matches desktop seamlessly)
   s_dir="${AIROOTFS}/usr/share/sddm/themes/MacTahoe-${variant}"
   rm -rf "${s_dir}"
   cp -r "${KDE_SRC}/sddm/MacTahoe-6.0" "${s_dir}"
   cp -f "${KDE_SRC}/sddm/images/Background-${variant}.jpeg" "${s_dir}/Background.jpeg"
   cp -f "${KDE_SRC}/sddm/images/Preview-${variant}.jpeg" "${s_dir}/Preview.jpeg"
+  if [[ "${variant}" == "Light" && -f "${AIROOTFS}/usr/share/tahoe-assets/tahoe-26-light-wave-1080p.png" ]]; then
+    magick "${AIROOTFS}/usr/share/tahoe-assets/tahoe-26-light-wave-1080p.png" -quality 92 "${s_dir}/Background.jpeg" \
+      || convert "${AIROOTFS}/usr/share/tahoe-assets/tahoe-26-light-wave-1080p.png" -quality 92 "${s_dir}/Background.jpeg" \
+      || true
+  elif [[ "${variant}" == "Dark" && -f "${AIROOTFS}/usr/share/tahoe-assets/tahoe-26-dark-wave-1080p.png" ]]; then
+    magick "${AIROOTFS}/usr/share/tahoe-assets/tahoe-26-dark-wave-1080p.png" -quality 92 "${s_dir}/Background.jpeg" \
+      || convert "${AIROOTFS}/usr/share/tahoe-assets/tahoe-26-dark-wave-1080p.png" -quality 92 "${s_dir}/Background.jpeg" \
+      || true
+  fi
+  chmod 644 "${s_dir}/Background.jpeg" "${s_dir}/Preview.jpeg" || true
   sed -i "/Name=/s/MacTahoe/MacTahoe-${variant}/" "${s_dir}/metadata.desktop"
   sed -i "/Theme-Id=/s/MacTahoe/MacTahoe-${variant}/" "${s_dir}/metadata.desktop"
   sed -i "s/MacTahoe/MacTahoe-${variant}/g" "${s_dir}/Main.qml"
@@ -256,12 +271,16 @@ echo "==> Installing MacTahoe GTK theme (dark + light, blur variant) into airoot
 sed -i 's/setterm -cursor/true # setterm -cursor/g' "${SRC_CACHE}/MacTahoe-gtk-theme/libs/lib-core.sh"
 USER=root SUDO_USER=root HOME=/root "${SRC_CACHE}/MacTahoe-gtk-theme/install.sh" -d "${AIROOTFS}/usr/share/themes" -b --silent-mode
 
-# Populate Libadwaita / GTK-4.0 Dark CSS directly into /etc/skel/.config/gtk-4.0/ so GTK4 apps match Dark Liquid Glass (v2 look)
-if [[ -d "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0" ]]; then
+# Populate Libadwaita / GTK-4.0 Light CSS directly into /etc/skel/.config/gtk-4.0/ so GTK4 apps match Light/Azure Liquid Glass
+if [[ -d "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0" ]]; then
   mkdir -p "${AIROOTFS}/etc/skel/.config/gtk-4.0"
-  cp -rf "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/assets" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
-  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
-  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk-dark.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -rf "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/assets" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/gtk.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  if [[ -f "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/gtk-dark.css" ]]; then
+    cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Light/gtk-4.0/gtk-dark.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  elif [[ -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk-dark.css" ]]; then
+    cp -f "${AIROOTFS}/usr/share/themes/MacTahoe-Dark/gtk-4.0/gtk-dark.css" "${AIROOTFS}/etc/skel/.config/gtk-4.0/" || true
+  fi
 fi
 
 # Install Safari-style MacTahoe Firefox theme into default user profile
@@ -287,8 +306,8 @@ user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("layers.acceleration.force-enabled", true);
 user_pref("svg.context-properties.content.enabled", true);
 user_pref("browser.tabs.inTitlebar", 1);
-user_pref("browser.theme.content-theme", 0);
-user_pref("browser.theme.toolbar-theme", 0);
+user_pref("browser.theme.content-theme", 1);
+user_pref("browser.theme.toolbar-theme", 1);
 user_pref("font.name.sans-serif.x-western", "Inter");
 user_pref("font.name.monospace.x-western", "JetBrainsMono Nerd Font");
 user_pref("browser.uidensity", 1);
@@ -349,6 +368,19 @@ ln -sf /usr/lib/systemd/system/vboxservice.service "${AIROOTFS}/etc/systemd/syst
 if [[ -f "${AIROOTFS}/etc/systemd/system/tahoe-locale.service" ]]; then
   ln -sf /etc/systemd/system/tahoe-locale.service "${AIROOTFS}/etc/systemd/system/multi-user.target.wants/tahoe-locale.service"
 fi
+if [[ -f "${AIROOTFS}/etc/systemd/system/tahoe-perf-tune.service" ]]; then
+  ln -sf /etc/systemd/system/tahoe-perf-tune.service "${AIROOTFS}/etc/systemd/system/multi-user.target.wants/tahoe-perf-tune.service"
+fi
+if [[ -f "${AIROOTFS}/etc/systemd/system/tahoe-zram.service" ]]; then
+  ln -sf /etc/systemd/system/tahoe-zram.service "${AIROOTFS}/etc/systemd/system/multi-user.target.wants/tahoe-zram.service"
+fi
+
+# Mask slow wait-online delays for fast live-ISO boot
+ln -sf /dev/null "${AIROOTFS}/etc/systemd/system/NetworkManager-wait-online.service"
+ln -sf /dev/null "${AIROOTFS}/etc/systemd/system/systemd-networkd-wait-online.service"
+rm -f \
+  "${AIROOTFS}/etc/systemd/system/network-online.target.wants/NetworkManager-wait-online.service" \
+  "${AIROOTFS}/etc/systemd/system/network-online.target.wants/systemd-networkd-wait-online.service"
 
 echo "==> Updating boot menu labels for TahoeOS 26..."
 if [[ -f "${PROFILE_DIR}/efiboot/loader/entries/01-archiso-x86_64-linux.conf" ]]; then
@@ -359,6 +391,7 @@ if [[ -f "${PROFILE_DIR}/syslinux/archiso_sys-linux.cfg" ]]; then
 fi
 
 echo "==> Running mkarchiso to build bootable ISO..."
+pacman -Scc --noconfirm >/dev/null 2>&1 || true
 df -h || true
 mkarchiso -v -w "${WORK_DIR}" -o "${OUT_DIR}" "${PROFILE_DIR}"
 
