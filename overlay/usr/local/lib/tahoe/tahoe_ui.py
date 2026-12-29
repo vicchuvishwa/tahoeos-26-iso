@@ -409,6 +409,104 @@ def ensure_overlay_platform() -> None:
         os.environ["QT_QPA_PLATFORM"] = "xcb"
 
 
+def get_screen_bounds(widget: QWidget | None = None) -> tuple[int, int, int, int]:
+    """Return reliable (left, top, width, height) for the active screen under XWayland/X11/Wayland."""
+    import re
+    from PyQt6.QtGui import QCursor, QGuiApplication
+
+    screen = None
+    try:
+        screen = QGuiApplication.screenAt(QCursor.pos())
+    except Exception:
+        pass
+    if screen is None and widget is not None:
+        try:
+            screen = widget.screen()
+        except Exception:
+            pass
+    if screen is None:
+        screen = QGuiApplication.primaryScreen()
+
+    left, top, sw, sh = 0, 0, 1280, 800
+    if screen is not None:
+        geo = screen.availableGeometry()
+        if 320 <= geo.width() <= 7680 and 240 <= geo.height() <= 4320:
+            left, top, sw, sh = geo.left(), geo.top(), geo.width(), geo.height()
+        else:
+            full = screen.geometry()
+            if 320 <= full.width() <= 7680 and 240 <= full.height() <= 4320:
+                left, top, sw, sh = full.left(), full.top(), full.width(), full.height()
+
+    # XWayland safety fallback: verify against xrandr --current if screen looks suspiciously huge/zero
+    if not is_offscreen() and os.environ.get("DISPLAY"):
+        xr = run_cmd(["xrandr", "--current"], timeout=1.0)
+        if xr:
+            m = re.search(r"connected\s+(?:primary\s+)?(\d+)x(\d+)\+(\d+)\+(\d+)", xr)
+            if m:
+                xw, xh, xx, xy = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+                if xw >= 320 and xh >= 240 and (sw > xw or sh > xh or left < xx or left >= xx + xw):
+                    left, top, sw, sh = xx, xy, xw, xh
+    return left, top, sw, sh
+
+
+def place_window(
+    widget: QWidget,
+    anchor: str,
+    margin_x: int = 16,
+    margin_y: int = 12,
+    top_bar_min: int = 40,
+) -> tuple[int, int]:
+    """Position a frameless overlay deterministically inside the active screen bounds."""
+    left, top, sw, sh = get_screen_bounds(widget)
+    eff_top = max(top + margin_y, top_bar_min)
+    w = max(1, widget.width())
+    h = max(1, widget.height())
+
+    if anchor == "top_left":
+        x = left + margin_x
+        y = eff_top
+    elif anchor == "top_right":
+        x = left + sw - w - margin_x
+        y = eff_top
+    elif anchor == "top_center":
+        x = left + (sw - w) // 2
+        y = max(top + 8, margin_y)
+    elif anchor == "upper_center":
+        x = left + (sw - w) // 2
+        y = max(eff_top, top + int(sh * 0.16))
+    elif anchor == "game_hud":
+        x = left + sw - w - margin_x
+        y = max(eff_top + 16, top + 56)
+    else:  # center
+        x = left + (sw - w) // 2
+        y = top + (sh - h) // 2
+
+    # Clamp strictly inside screen so a window can NEVER land offscreen (e.g. x=1922 on 1280x800)
+    x = max(left, min(x, left + max(0, sw - w)))
+    y = max(top, min(y, top + max(0, sh - h)))
+    widget.move(int(x), int(y))
+    return int(x), int(y)
+
+
+def skip_taskbar(widget: QWidget) -> None:
+    """Ask X11/XWayland WM to exclude overlay window from taskbar/dock and pager.
+
+    Uses wmctrl `-b add,...` so existing _NET_WM_STATE_ABOVE/_BELOW stacking flags are preserved.
+    """
+    if is_offscreen() or not os.environ.get("DISPLAY"):
+        return
+    try:
+        wid = int(widget.winId())
+        if wid <= 0:
+            return
+        run_cmd_async([
+            "wmctrl", "-i", "-r", hex(wid),
+            "-b", "add,skip_taskbar,skip_pager",
+        ], timeout=1.5)
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------------------
 # Cached Liquid Glass QPixmap Renderer (60fps on VirtualBox VMSVGA!)
 # ---------------------------------------------------------------------------

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# TahoeOS 26 v6.0 (macOS Tahoe 26 Light/Azure Liquid Glass — Arch Linux / KDE Plasma 6) ISO builder
-# Includes pre-generated Tahoe 26 satin wave assets, compiled Better Blur DX (for bare-metal GPUs)
-# + KDE-Rounded-Corners, fixed Kvantum translucency, Fontconfig + Inter/JetBrains Mono typography,
-# zstd squashfs for fast VirtualBox live responsiveness, zram tuning, and adaptive VM performance guards.
+# TahoeOS 26 v6.1 (macOS Tahoe 26 Light/Azure Liquid Glass — Arch Linux / KDE Plasma 6) ISO builder
+# Includes pre-generated Tahoe 26 satin wave assets, Inter/JetBrains Mono fontconfig enforcement
+# (NoExtract Terminus + forced fc-cache -f -r + fc-match build assertion), compiled Better Blur DX
+# (bare-metal GPUs) + KDE-Rounded-Corners, fixed Kvantum translucency, zstd squashfs for fast
+# VirtualBox live responsiveness, zram tuning, and adaptive VM performance guards.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK_DIR="${WORK_DIR:-/tmp/tahoe-archiso-work}"
@@ -77,7 +78,33 @@ sed -i -E '/^(virtualbox-guest-utils-nox|grml-zsh-config|clonezilla|cloud-init|b
 awk 'NF && $1 !~ /^#/ && !seen[$0]++' "${PROFILE_DIR}/packages.x86_64" > "${PROFILE_DIR}/packages.x86_64.tmp"
 mv "${PROFILE_DIR}/packages.x86_64.tmp" "${PROFILE_DIR}/packages.x86_64"
 
-echo "==> Copying TahoeOS v6.0 overlay files into airootfs..."
+# Prevent terminus-font from overriding Inter/sans-serif with bitmap Terminus inside X11/Wayland apps
+if [[ -f "${PROFILE_DIR}/pacman.conf" ]]; then
+  sed -i '/^\[options\]/a NoExtract = etc/fonts/conf.d/*terminus*.conf' "${PROFILE_DIR}/pacman.conf"
+fi
+
+# Ensure fontconfig cache is rebuilt inside airootfs AFTER all font packages are installed
+mkdir -p "${AIROOTFS}/etc/pacman.d/hooks"
+cat > "${AIROOTFS}/etc/pacman.d/hooks/99-tahoe-fonts.hook" <<'EOF'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = fontconfig
+Target = inter-font
+Target = terminus-font
+Target = ttf-jetbrains-mono
+Target = ttf-jetbrains-mono-nerd
+Target = noto-fonts
+Target = noto-fonts-emoji
+
+[Action]
+Description = Rebuilding TahoeOS 26 fontconfig cache (Inter + JetBrains Mono)...
+When = PostTransaction
+Exec = /usr/bin/fc-cache -f -r
+EOF
+
+echo "==> Copying TahoeOS v6.1 overlay files into airootfs..."
 cp -a "${ROOT_DIR}/overlay/." "${AIROOTFS}/"
 if [[ -d "${AIROOTFS}/usr/share/tahoe-assets" ]]; then
   chmod -R a+rX "${AIROOTFS}/usr/share/tahoe-assets"
@@ -187,7 +214,7 @@ for variant in Light Dark; do
       sed -i \
         -e 's/^enabled=false$/enabled=true/' \
         -e 's/^contrast=.*/contrast=0.14/' \
-        -e 's/^intensity=.*/intensity=1.22/' \
+        -e 's/^intensity=.*/intensity=1.04/' \
         -e 's/^saturation=.*/saturation=1.45/' \
         "${P_RC}"
     else
@@ -375,12 +402,15 @@ if [[ -f "${AIROOTFS}/etc/systemd/system/tahoe-zram.service" ]]; then
   ln -sf /etc/systemd/system/tahoe-zram.service "${AIROOTFS}/etc/systemd/system/multi-user.target.wants/tahoe-zram.service"
 fi
 
-# Mask slow wait-online delays for fast live-ISO boot
+# Mask slow wait-online & time-wait-sync delays for fast live-ISO boot
 ln -sf /dev/null "${AIROOTFS}/etc/systemd/system/NetworkManager-wait-online.service"
 ln -sf /dev/null "${AIROOTFS}/etc/systemd/system/systemd-networkd-wait-online.service"
+ln -sf /dev/null "${AIROOTFS}/etc/systemd/system/systemd-time-wait-sync.service"
 rm -f \
   "${AIROOTFS}/etc/systemd/system/network-online.target.wants/NetworkManager-wait-online.service" \
-  "${AIROOTFS}/etc/systemd/system/network-online.target.wants/systemd-networkd-wait-online.service"
+  "${AIROOTFS}/etc/systemd/system/network-online.target.wants/systemd-networkd-wait-online.service" \
+  "${AIROOTFS}/etc/systemd/system/sysinit.target.wants/systemd-time-wait-sync.service" \
+  "${AIROOTFS}/etc/systemd/system/multi-user.target.wants/systemd-time-wait-sync.service"
 
 echo "==> Updating boot menu labels for TahoeOS 26..."
 if [[ -f "${PROFILE_DIR}/efiboot/loader/entries/01-archiso-x86_64-linux.conf" ]]; then
@@ -394,6 +424,17 @@ echo "==> Running mkarchiso to build bootable ISO..."
 pacman -Scc --noconfirm >/dev/null 2>&1 || true
 df -h || true
 mkarchiso -v -w "${WORK_DIR}" -o "${OUT_DIR}" "${PROFILE_DIR}"
+
+echo "==> Verifying fontconfig resolution inside built airootfs..."
+ls -la "${WORK_DIR}/x86_64/airootfs/etc/fonts/conf.d/" | grep -i terminus || echo "==> OK: No terminus fontconfig overrides present."
+INTER_MATCH="$(chroot "${WORK_DIR}/x86_64/airootfs" /usr/bin/fc-match Inter)"
+MONO_MATCH="$(chroot "${WORK_DIR}/x86_64/airootfs" /usr/bin/fc-match "JetBrains Mono")"
+SANS_MATCH="$(chroot "${WORK_DIR}/x86_64/airootfs" /usr/bin/fc-match sans-serif)"
+echo "==> [ASSERT] fc-match Inter          => ${INTER_MATCH}"
+echo "==> [ASSERT] fc-match sans-serif     => ${SANS_MATCH}"
+echo "==> [ASSERT] fc-match JetBrains Mono => ${MONO_MATCH}"
+echo "${INTER_MATCH}" | grep -qi "Inter" || { echo "ERROR: fc-match Inter resolved to '${INTER_MATCH}', expected Inter!" >&2; exit 1; }
+echo "${MONO_MATCH}"  | grep -qi "JetBrains" || { echo "ERROR: fc-match JetBrains Mono resolved to '${MONO_MATCH}', expected JetBrains Mono!" >&2; exit 1; }
 
 echo "==> Cleaning work directory..."
 rm -rf "${WORK_DIR}" "${PROFILE_DIR}"

@@ -72,15 +72,17 @@ class GameOverlay(QWidget):
         self.ctrl_ok, self.ctrl_name = _detect_controller()
         self.muted = False
         self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-
-        screen = QGuiApplication.primaryScreen()
-        if screen:
-            geo = screen.availableGeometry()
-            self.move(geo.right() - self.width() - 24, geo.top() + 56)
+        ui.place_window(self, "game_hud", margin_x=24, margin_y=12, top_bar_min=44)
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._refresh)
         self.timer.start(1000)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        ui.place_window(self, "game_hud", margin_x=24, margin_y=12, top_bar_min=44)
+        ui.skip_taskbar(self)
+        QTimer.singleShot(0, lambda: ui.place_window(self, "game_hud", margin_x=24, margin_y=12, top_bar_min=44))
 
     def _refresh(self) -> None:
         now = _read_cpu_sample()

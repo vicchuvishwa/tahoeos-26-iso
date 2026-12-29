@@ -72,12 +72,12 @@ jobs:
           fi
           ls -lh ../release_assets/
 
-      - name: Publish GitHub Release v6.0
+      - name: Publish GitHub Release v6.1
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete "v6.0" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
-          gh release create "v6.0" release_assets/* \
+          gh release delete "v6.1" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          gh release create "v6.1" release_assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "TahoeOS 26 v6.0 (Exact Liquid Glass + VirtualBox Smooth Edition)" \
-            --notes "Light/Azure Liquid Glass satin wave desktop matching macOS Tahoe 26, floating Weather/AI/Photo widgets, transparent floating Control Center with customization drawer, Spotlight, Live Activities, Game Overlay, Journal, Shortcuts, About & Liquid Glass Studio, Folder Customizer, Safari Firefox, zsh+Starship Konsole, fast zstd squashfs compression, zram swap, and Oracle VirtualBox 7.2 VMSVGA smoothness & black-screen/cursor fixes."
+            --title "TahoeOS 26 v6.1 — Exact Liquid Glass + Inter Typography + Smooth VirtualBox" \
+            --notes "v6.1 polish release: enforces crisp Inter & JetBrains Mono typography (removes Terminus override + rebuilds fontconfig cache with fc-match assertions), anchors Control Center/Spotlight/Widgets accurately under XWayland (no offscreen or dock X icon), adds crisp top-bar launcher icons & high-contrast Light menu emblem, removes Alt+Space KRunner conflict, masks systemd-time-wait-sync for faster live boot, and keeps fast zstd squashfs + VirtualBox 7.2 VMSVGA smoothness."

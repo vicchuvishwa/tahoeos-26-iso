@@ -69,13 +69,15 @@ class LiveActivity(QWidget):
     def _target_rect(self) -> tuple[int, int, int, int]:
         w = (self.card_w if self.expanded else self.pill_w) + self.pad * 2
         h = (self.card_h if self.expanded else self.pill_h) + self.pad * 2
-        screen = QGuiApplication.primaryScreen()
-        if screen:
-            geo = screen.availableGeometry()
-            x = geo.center().x() - w // 2
-            y = geo.top() + 8
-            return (x, y, w, h)
-        return (100, 16, w, h)
+        left, top, sw, _sh = ui.get_screen_bounds(self)
+        x = max(left, min(left + (sw - w) // 2, left + max(0, sw - w)))
+        y = top + 36
+        return (x, y, w, h)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._apply_geometry(animate=False)
+        ui.skip_taskbar(self)
 
     def _apply_geometry(self, animate: bool = True) -> None:
         x, y, w, h = self._target_rect()

@@ -3,6 +3,6 @@ Type=Application
 Name=Spotlight
 Comment=Search apps, files, actions, clipboard, and math
 Exec=/usr/local/bin/tahoe-spotlight
-Icon=edit-find
+Icon=/usr/share/tahoe-assets/icons/topbar-spotlight-dark.svg
 Categories=Utility;
 Terminal=false

@@ -227,9 +227,9 @@ class ResultsGlassPanel(QFrame):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         if self._mode == "dark":
-            tc, bc = QColor(22, 34, 56, 220), QColor(14, 24, 42, 208)
+            tc, bc = QColor(24, 34, 52, 242), QColor(16, 24, 40, 240)
         else:
-            tc, bc = QColor(246, 250, 255, 228), QColor(228, 240, 255, 214)
+            tc, bc = QColor(246, 249, 255, 244), QColor(234, 242, 255, 240)
         glass = ui.render_glass_pixmap(
             self.width(), self.height(), radius=22.0,
             top_color=tc, bottom_color=bc,
@@ -249,7 +249,7 @@ class Spotlight(QWidget):
         super().__init__()
         self.setWindowTitle("Spotlight Search")
         ui.apply_overlay_flags(self, layer="top", accepts_focus=True)
-        self.setFixedWidth(680)
+        self.setFixedWidth(720)
 
         self.mode_tab = initial_tab
         self.apps = load_apps()
@@ -264,9 +264,10 @@ class Spotlight(QWidget):
 
         # Top row: floating Spotlight Search pill + 4 quick filter circles (Image 1!)
         bar_row = QHBoxLayout()
-        bar_row.setSpacing(10)
+        bar_row.setSpacing(8)
 
         self.pill = SearchBarPill(self)
+        self.pill.setMinimumWidth(460)
         pill_l = QHBoxLayout(self.pill)
         pill_l.setContentsMargins(46, 4, 18, 4)
         self.query = QLineEdit()
@@ -306,7 +307,7 @@ class Spotlight(QWidget):
 
         hint = QLabel("Tab  Switch Filter   ·   ↵  Run   ·   Esc  Close   ·   Math (e.g. 24*7) supported")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet("font-size: 10.5px; color: rgba(30, 41, 59, 172); padding-top: 2px;")
+        hint.setStyleSheet("font-size: 10.5px; color: rgba(30, 41, 59, 215); padding-top: 2px;")
         rl.addWidget(hint)
         outer.addWidget(self.res_panel)
 
@@ -319,10 +320,14 @@ class Spotlight(QWidget):
 
     def center_upper(self) -> None:
         self.adjustSize()
-        screen = QGuiApplication.primaryScreen()
-        if screen:
-            geo = screen.availableGeometry()
-            self.move(geo.center().x() - self.width() // 2, geo.top() + int(geo.height() * 0.16))
+        ui.place_window(self, "upper_center", margin_x=16, margin_y=12, top_bar_min=44)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.center_upper()
+        ui.skip_taskbar(self)
+        QTimer.singleShot(0, self.center_upper)
+        QTimer.singleShot(80, self.center_upper)
 
     def toggle_tab(self, key: str) -> None:
         self.mode_tab = "all" if self.mode_tab == key else key

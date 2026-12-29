@@ -6,7 +6,7 @@ if [[ "${1:-}" == "--force" ]]; then
   FORCE=1
 fi
 
-STAMP="${HOME}/.config/.tahoe-26-v6-initialized"
+STAMP="${HOME}/.config/.tahoe-26-v6.1-initialized"
 if [[ "${FORCE}" -eq 0 && -f "${STAMP}" ]]; then
   exit 0
 fi
@@ -110,11 +110,22 @@ pick_wallpaper() {
 
 WALLPAPER_PATH="$(pick_wallpaper "${THEME_MODE}" "${TAHOE_IS_VM}")"
 
-# Choose top menu bar emblem (white emblem matches reference Image 2)
-MENU_ICON="start-here"
-if [[ -f /usr/share/tahoe-assets/tahoe-menu-emblem.svg ]]; then
+# Choose top menu bar emblem & right-side icons matched to theme contrast
+if [[ "${THEME_MODE}" == "dark" ]]; then
   MENU_ICON="/usr/share/tahoe-assets/tahoe-menu-emblem.svg"
+  ICON_LIVE="/usr/share/tahoe-assets/icons/topbar-live-activity.svg"
+  ICON_SPOT="/usr/share/tahoe-assets/icons/topbar-spotlight.svg"
+  ICON_CC="/usr/share/tahoe-assets/icons/topbar-control-center.svg"
+else
+  MENU_ICON="/usr/share/tahoe-assets/tahoe-menu-emblem-dark.svg"
+  ICON_LIVE="/usr/share/tahoe-assets/icons/topbar-live-activity-dark.svg"
+  ICON_SPOT="/usr/share/tahoe-assets/icons/topbar-spotlight-dark.svg"
+  ICON_CC="/usr/share/tahoe-assets/icons/topbar-control-center-dark.svg"
 fi
+[[ -f "${MENU_ICON}" ]] || MENU_ICON="start-here"
+[[ -f "${ICON_LIVE}" ]] || ICON_LIVE="clock"
+[[ -f "${ICON_SPOT}" ]] || ICON_SPOT="edit-find"
+[[ -f "${ICON_CC}" ]] || ICON_CC="preferences-system"
 
 # Apply theme defaults (Light Azure Liquid Glass default matching reference Image 2)
 if command -v kwriteconfig6 >/dev/null 2>&1; then
@@ -154,13 +165,22 @@ if command -v kwriteconfig6 >/dev/null 2>&1; then
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto "false"
   kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.aurorae"
 
+  # Free Alt+Space from KRunner so Spotlight owns Alt+Space exclusively (KRunner stays on Alt+F2)
+  kwriteconfig6 --file kglobalshortcutsrc --group "services" --group "org.kde.krunner.desktop" --key "_launch" "Alt+F2,Alt+F2,KRunner"
+  kwriteconfig6 --file kglobalshortcutsrc --group "org.kde.krunner.desktop" --key "_launch" "Alt+F2,Alt+F2,KRunner"
+  kwriteconfig6 --file kglobalshortcutsrc --group "krunner.desktop" --key "_launch" "Alt+F2,Alt+F2,KRunner"
+
   # Register global shortcuts for Spotlight, Control Center, Live Activities & Game Overlay
+  kwriteconfig6 --file kglobalshortcutsrc --group "services" --group "tahoe-spotlight.desktop" --key "_launch" "Alt+Space,Alt+Space,Spotlight Search"
   kwriteconfig6 --file kglobalshortcutsrc --group "tahoe-spotlight.desktop" --key "_launch" "Alt+Space,none,Spotlight Search"
+  kwriteconfig6 --file kglobalshortcutsrc --group "services" --group "tahoe-control-center.desktop" --key "_launch" "Meta+Shift+C,Meta+Shift+C,Control Center"
   kwriteconfig6 --file kglobalshortcutsrc --group "tahoe-control-center.desktop" --key "_launch" "Meta+Shift+C,none,Control Center"
   if [[ -f /usr/share/applications/tahoe-live-activity.desktop ]]; then
+    kwriteconfig6 --file kglobalshortcutsrc --group "services" --group "tahoe-live-activity.desktop" --key "_launch" "Meta+Shift+L,Meta+Shift+L,Live Activities"
     kwriteconfig6 --file kglobalshortcutsrc --group "tahoe-live-activity.desktop" --key "_launch" "Meta+Shift+L,none,Live Activities"
   fi
   if [[ -f /usr/share/applications/tahoe-game-overlay.desktop ]]; then
+    kwriteconfig6 --file kglobalshortcutsrc --group "services" --group "tahoe-game-overlay.desktop" --key "_launch" "Meta+G,Meta+G,Game Overlay"
     kwriteconfig6 --file kglobalshortcutsrc --group "tahoe-game-overlay.desktop" --key "_launch" "Meta+G,none,Game Overlay"
   fi
 fi
@@ -227,6 +247,9 @@ js_esc() {
 }
 
 MENU_ICON_JS="$(js_esc "${MENU_ICON}")"
+ICON_LIVE_JS="$(js_esc "${ICON_LIVE}")"
+ICON_SPOT_JS="$(js_esc "${ICON_SPOT}")"
+ICON_CC_JS="$(js_esc "${ICON_CC}")"
 WALLPAPER_URI_JS="$(js_esc "${WALLPAPER_URI}")"
 HOME_JS="$(js_esc "${HOME}")"
 
@@ -272,7 +295,9 @@ try {
 if (${HAS_LIVE_ACTIVITY}) {
     var liveBtn = topBar.addWidget("org.kde.plasma.icon");
     liveBtn.currentConfigGroup = ["General"];
+    liveBtn.writeConfig("url", "file:///usr/share/applications/tahoe-live-activity.desktop");
     liveBtn.writeConfig("localPath", "/usr/share/applications/tahoe-live-activity.desktop");
+    liveBtn.writeConfig("icon", "${ICON_LIVE_JS}");
 }
 
 topBar.addWidget("org.kde.plasma.systemtray");
@@ -280,13 +305,17 @@ topBar.addWidget("org.kde.plasma.systemtray");
 if (${HAS_SPOTLIGHT}) {
     var spotBtn = topBar.addWidget("org.kde.plasma.icon");
     spotBtn.currentConfigGroup = ["General"];
+    spotBtn.writeConfig("url", "file:///usr/share/applications/tahoe-spotlight.desktop");
     spotBtn.writeConfig("localPath", "/usr/share/applications/tahoe-spotlight.desktop");
+    spotBtn.writeConfig("icon", "${ICON_SPOT_JS}");
 }
 
 if (${HAS_CC}) {
     var ccBtn = topBar.addWidget("org.kde.plasma.icon");
     ccBtn.currentConfigGroup = ["General"];
+    ccBtn.writeConfig("url", "file:///usr/share/applications/tahoe-control-center.desktop");
     ccBtn.writeConfig("localPath", "/usr/share/applications/tahoe-control-center.desktop");
+    ccBtn.writeConfig("icon", "${ICON_CC_JS}");
 }
 
 // Exact Image 2 clock format: "Thu Jun 19  10:52 AM" (single-line BesideTime)

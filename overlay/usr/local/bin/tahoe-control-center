@@ -437,10 +437,11 @@ class GlassSliderTile(QWidget):
         )
         p.drawPixmap(0, 0, glass)
 
-        # Title
+        # Title (nudge right slightly in edit mode so '-' badge never overlaps label)
         p.setPen(QColor(255, 255, 255, 248))
         p.setFont(ui.ui_font(9, QFont.Weight.DemiBold))
-        p.drawText(QRectF(pad + 15, pad + 8, 140, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.title)
+        tx_off = 22 if self.edit_mode else 15
+        p.drawText(QRectF(pad + tx_off, pad + 8, 140, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.title)
 
         tr = self._track_rect()
         # Track background
@@ -492,13 +493,13 @@ class GalleryTile(QWidget):
 
     clicked = pyqtSignal()
 
-    def __init__(self, glyph: str, title: str, subtitle: str = "", wide: bool = False, tall: bool = False, parent: QWidget | None = None) -> None:
+    def __init__(self, glyph: str, title: str, subtitle: str = "", wide: bool = False, tall: bool = False, width_override: int = 0, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.glyph = glyph
         self.title = title
         self.subtitle = subtitle
         self.hovered = False
-        w = 136 if wide else 64
+        w = width_override if width_override > 0 else (136 if wide else 64)
         h = 104 if tall else 64
         if wide and not tall:
             h = 48
@@ -540,14 +541,14 @@ class GalleryTile(QWidget):
 
         white = QColor(255, 255, 255, 245)
         if self.th >= 100:
-            ui.draw_glyph(p, self.glyph, QRectF(14, 14, 24, 24), white, stroke=1.9)
+            ui.draw_glyph(p, self.glyph, QRectF(12, 13, 24, 24), white, stroke=1.9)
             p.setPen(white)
-            p.setFont(ui.ui_font(9, QFont.Weight.DemiBold))
-            p.drawText(QRectF(14, 52, self.tw - 24, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap, self.title)
+            p.setFont(ui.ui_font(8 if self.tw < 100 else 9, QFont.Weight.DemiBold))
+            p.drawText(QRectF(11, 46, self.tw - 18, 38), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap, self.title)
             if self.subtitle:
                 p.setPen(QColor(232, 244, 255, 200))
                 p.setFont(ui.ui_font(8, QFont.Weight.Normal))
-                p.drawText(QRectF(14, 78, self.tw - 24, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.subtitle)
+                p.drawText(QRectF(12, 80, self.tw - 18, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.subtitle)
         elif self.tw > 80:
             ui.draw_glyph(p, self.glyph, QRectF(12, (self.th - 22) / 2, 22, 22), white, stroke=1.9)
             p.setPen(white)
@@ -566,35 +567,35 @@ class CustomizationDrawer(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.pad = 10
-        self.dw = 420
-        self.dh = 500
+        self.dw = 426
+        self.dh = 504
         self.setFixedSize(self.dw + self.pad * 2, self.dh + self.pad * 2)
 
-        def _add(glyph, title, subtitle, action, x, y, wide=False, tall=False):
-            t = GalleryTile(glyph, title, subtitle, wide=wide, tall=tall, parent=self)
+        def _add(glyph, title, subtitle, action, x, y, wide=False, tall=False, width_override=0):
+            t = GalleryTile(glyph, title, subtitle, wide=wide, tall=tall, width_override=width_override, parent=self)
             t.move(self.pad + x, self.pad + y)
             t.clicked.connect(lambda a=action: self.action_triggered.emit(a))
             return t
 
-        # Suggestions section
+        # Suggestions section (right column widened to 88px so labels never clip!)
         _add("bulb", "Scene or\nAccessory", "", "shortcuts", 20, 48, wide=True, tall=True)
         _add("alarm", "Alarm", "", "timer", 168, 48)
         _add("capture", "Capture", "", "capture", 242, 48)
-        _add("note", "Quick\nNote", "", "journal", 316, 48, wide=False, tall=False)
+        _add("note", "Quick\nNote", "", "journal", 316, 48, wide=False, tall=False, width_override=90)
         _add("timer", "Timer", "", "timer", 168, 122, wide=True)
         _add("music_shazam", "Now Playing", "", "toggle_now_playing", 168, 180, wide=True)
         _add("waveform", "Spotlight", "", "spotlight", 20, 166)
         _add("contrast", "Dark Mode", "", "theme", 92, 166)
-        _add("screen", "Screen\nSaver", "", "lock", 316, 122, wide=False, tall=True)
+        _add("screen", "Screen\nSaver", "", "lock", 316, 122, wide=False, tall=True, width_override=90)
 
         # Zoom / Collaboration & System section
         _add("video", "New Meeting", "Start Now", "meeting", 20, 294, wide=True, tall=True)
         _add("video", "Smart\nMeeting", "Join", "meeting", 168, 294, wide=True, tall=True)
-        _add("mic", "New\nRecording", "", "journal", 316, 294, wide=False, tall=True)
+        _add("mic", "New\nRecording", "", "journal", 316, 294, wide=False, tall=True, width_override=90)
 
-        _add("stage_manager", "Stage Manager", "", "toggle_stage_manager", 20, 412, wide=True)
-        _add("mirroring", "Mirroring", "", "toggle_mirroring", 168, 412, wide=True)
-        _add("tahoe_logo", "About OS", "", "about", 316, 412)
+        _add("stage_manager", "Stage Manager", "", "toggle_stage_manager", 20, 416, wide=True)
+        _add("mirroring", "Mirroring", "", "toggle_mirroring", 168, 416, wide=True)
+        _add("tahoe_logo", "About OS", "", "about", 316, 416, width_override=90)
 
     def paintEvent(self, e) -> None:
         p = QPainter(self)
@@ -697,11 +698,11 @@ class ControlCenter(QWidget):
         self.wifi_tile = PillTile("wifi", "Wi-Fi", "Home", "#007AFF", self)
         self.wifi_tile.clicked.connect(self.toggle_wifi)
 
-        self.bt_tile = CircleGlyphTile("bluetooth", "Bluetooth", "white_toggle", 66, self)
+        self.bt_tile = CircleGlyphTile("bluetooth", "Bluetooth", "white_toggle", 62, self)
         self.bt_tile.set_active(True)
         self.bt_tile.clicked.connect(self.toggle_bt)
 
-        self.air_tile = CircleGlyphTile("airdrop", "AirDrop / KDE Connect", "white_toggle", 66, self)
+        self.air_tile = CircleGlyphTile("airdrop", "AirDrop / KDE Connect", "white_toggle", 62, self)
         self.air_tile.set_active(bool(st.get("airdrop", True)))
         self.air_tile.clicked.connect(self.toggle_airdrop)
 
@@ -773,10 +774,10 @@ class ControlCenter(QWidget):
         y = 4
         gap = 10
 
-        # Row 1: Wi-Fi + BT/AirDrop (left) | Now Playing (right)
+        # Row 1: Wi-Fi + BT/AirDrop (left, cleanly separated '-' badges) | Now Playing (right)
         self.wifi_tile.move(x0, y)
-        self.bt_tile.move(x0, y + 66 + 4)
-        self.air_tile.move(x0 + 66 + 4, y + 66 + 4)
+        self.bt_tile.move(x0, y + 72)
+        self.air_tile.move(x0 + 78, y + 72)
 
         show_media = bool(self.layout_cfg.get("show_now_playing", True))
         self.media_tile.setVisible(show_media)
@@ -847,12 +848,14 @@ class ControlCenter(QWidget):
         self.position_top_right()
 
     def position_top_right(self) -> None:
-        screen = QGuiApplication.primaryScreen()
-        if screen:
-            geo = screen.availableGeometry()
-            x = geo.right() - self.width() - 6
-            y = geo.top() + 6
-            self.move(max(geo.left(), x), max(geo.top(), y))
+        ui.place_window(self, "top_right", margin_x=16, margin_y=12, top_bar_min=40)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.position_top_right()
+        ui.skip_taskbar(self)
+        QTimer.singleShot(0, self.position_top_right)
+        QTimer.singleShot(80, self.position_top_right)
 
     def toggle_edit_mode(self) -> None:
         self.edit_mode = not self.edit_mode

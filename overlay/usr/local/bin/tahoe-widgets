@@ -439,10 +439,14 @@ class DesktopWidgets(QWidget):
             self.qa_card.set_mode(m)
 
     def position_top_left(self) -> None:
-        screen = QGuiApplication.primaryScreen()
-        if screen:
-            geo = screen.availableGeometry()
-            self.move(geo.left() + 8, geo.top() + 8)
+        ui.place_window(self, "top_left", margin_x=16, margin_y=12, top_bar_min=40)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.position_top_left()
+        ui.skip_taskbar(self)
+        QTimer.singleShot(0, self.position_top_left)
+        QTimer.singleShot(80, self.position_top_left)
 
     def fetch_weather_async(self) -> None:
         if ui.is_offscreen():
