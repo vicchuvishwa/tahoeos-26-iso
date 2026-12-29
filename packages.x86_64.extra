@@ -89,7 +89,6 @@ rsync
 sudo
 archinstall
 virtualbox-guest-utils
-xf86-video-vmware
 zram-generator
 xdotool
 wmctrl
